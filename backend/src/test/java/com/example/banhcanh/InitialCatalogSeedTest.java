@@ -24,17 +24,25 @@ class InitialCatalogSeedTest {
     @Autowired PromotionRepository promotionRepository;
     @Autowired RoleRepository roleRepository;
     @Autowired DiningTableRepository diningTableRepository;
+    @Autowired DriverRepository driverRepository;
+    @Autowired ReviewRepository reviewRepository;
+    @Autowired UserRepository userRepository;
 
     @Test
     void seedsEmptyDatabaseWithBanhCanhCatalog() {
         assertEquals(4, categoryRepository.count());
         assertEquals(12, productRepository.count());
+        assertTrue(productRepository.findAll().stream().allMatch(p -> p.getImageUrl() != null && !p.getImageUrl().isBlank()));
         assertEquals(35, productOptionRepository.count());
         assertEquals(4, deliveryAreaRepository.count());
         assertEquals(4, membershipTierRepository.count());
         assertEquals(3, promotionRepository.count());
         assertEquals(4, roleRepository.count());
         assertEquals(9, diningTableRepository.count());
+        assertEquals(3, driverRepository.count());
+        assertEquals(5, reviewRepository.count());
+        assertTrue(userRepository.findByUsername("driver1").isPresent());
+        assertTrue(userRepository.findByUsername("khachhang").isPresent());
         assertTrue(promotionRepository.findByCode("HUEMON").isPresent());
     }
 }

@@ -7,16 +7,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Optional idempotent seeder for a brand-new empty PostgreSQL database on Railway.
  * Enable on first boot with {@code APP_SEED_INITIAL_DATA=true}; each table is only
- * populated when empty so re-running never duplicates or overwrites real data.
+ * populated when empty (plus backfills missing product images) so re-running never
+ * duplicates or overwrites real data.
  */
 @Component
 @Order(50)
@@ -25,6 +28,21 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(InitialCatalogSeedRunner.class);
 
+    private static final Map<String, String> DEFAULT_PRODUCT_IMAGES = Map.ofEntries(
+            Map.entry("Bánh Canh Cá Lóc Đặc Biệt", "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Bánh Canh Cá Lóc Hấp Truyền Thống", "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Bánh Canh Cá Lóc Chiên Giòn", "https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Bánh Canh Đầu Lòng Cá Lóc", "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Bánh Canh Cá Lóc Chả Cua Huế", "https://images.unsplash.com/photo-1617093727343-374698b1b08d?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Chả Cua Huế Thêm", "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Bộ Lòng Cá Lóc Thêm", "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Bánh Quẩy Giòn (2 Cái)", "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Trứng Cút Luộc (5 Quả)", "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Nước Chè Xanh Huế", "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Nước Sâm Cỏ Ngọt", "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&q=80&w=800"),
+            Map.entry("Combo Đặc Biệt + Sâm + Quẩy", "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&q=80&w=800")
+    );
+
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final ProductOptionRepository productOptionRepository;
@@ -32,6 +50,10 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
     private final MembershipTierRepository membershipTierRepository;
     private final PromotionRepository promotionRepository;
     private final RoleRepository roleRepository;
+    private final UserRepository userRepository;
+    private final DriverRepository driverRepository;
+    private final ReviewRepository reviewRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public InitialCatalogSeedRunner(
             CategoryRepository categoryRepository,
@@ -40,7 +62,11 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
             DeliveryAreaRepository deliveryAreaRepository,
             MembershipTierRepository membershipTierRepository,
             PromotionRepository promotionRepository,
-            RoleRepository roleRepository) {
+            RoleRepository roleRepository,
+            UserRepository userRepository,
+            DriverRepository driverRepository,
+            ReviewRepository reviewRepository,
+            PasswordEncoder passwordEncoder) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.productOptionRepository = productOptionRepository;
@@ -48,6 +74,10 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
         this.membershipTierRepository = membershipTierRepository;
         this.promotionRepository = promotionRepository;
         this.roleRepository = roleRepository;
+        this.userRepository = userRepository;
+        this.driverRepository = driverRepository;
+        this.reviewRepository = reviewRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -58,6 +88,10 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
         seedDeliveryAreas();
         seedPromotions();
         seedMenuAndOptions();
+        backfillMissingProductImages();
+        User demoCustomer = seedDemoCustomer();
+        seedDrivers();
+        seedReviews(demoCustomer);
     }
 
     private void seedRoles() {
@@ -147,6 +181,129 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
         log.info("Đã khởi tạo 4 danh mục, 12 món Bánh Canh Cá Lóc và tùy chọn sợi/topping.");
     }
 
+    private void backfillMissingProductImages() {
+        List<Product> products = productRepository.findAll();
+        int updated = 0;
+        for (Product p : products) {
+            if (p.getImageUrl() == null || p.getImageUrl().isBlank()) {
+                String fallback = DEFAULT_PRODUCT_IMAGES.get(p.getName());
+                if (fallback != null) {
+                    p.setImageUrl(fallback);
+                    productRepository.save(p);
+                    updated++;
+                }
+            }
+        }
+        if (updated > 0) {
+            log.info("Đã bổ sung ảnh mặc định cho {} món ăn.", updated);
+        }
+    }
+
+    private User seedDemoCustomer() {
+        return userRepository.findByUsername("khachhang").orElseGet(() -> {
+            if (userRepository.existsByEmail("khachhang@banhcanh.com")) {
+                return null;
+            }
+            User customer = new User();
+            customer.setUsername("khachhang");
+            customer.setEmail("khachhang@banhcanh.com");
+            customer.setFullName("Nguyễn Văn Minh");
+            customer.setPhone("0905112233");
+            customer.setAddress("01 Võ Văn Ngân, Thủ Đức, TP.HCM");
+            customer.setRole("customer");
+            customer.setIsActive(true);
+            customer.setPassword(passwordEncoder.encode("123456"));
+            User saved = userRepository.save(customer);
+            log.info("Đã khởi tạo tài khoản khách hàng mẫu 'khachhang'.");
+            return saved;
+        });
+    }
+
+    private void seedDrivers() {
+        if (driverRepository.count() > 0) return;
+
+        createSeedDriver("driver1", "Nguyễn Văn Hùng", "driver1@banhcanh.com", "0905123456",
+                "Wave Alpha", "59X1-123.45", "Đỏ", 4.9, 10.8506, 106.7719,
+                "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200");
+        createSeedDriver("driver2", "Trần Minh Hải", "driver2@banhcanh.com", "0978987654",
+                "Exciter 155", "59S2-678.90", "Xanh GP", 4.8, 10.8482, 106.7745,
+                "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200");
+        createSeedDriver("driver3", "Phan Thanh Bình", "driver3@banhcanh.com", "0914666888",
+                "Sirius", "59T1-888.88", "Đen", 4.7, 10.8530, 106.7680,
+                "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=200");
+        log.info("Đã khởi tạo 3 tài xế giao hàng sẵn sàng (driver1..driver3).");
+    }
+
+    private void createSeedDriver(String username, String fullName, String email, String phone,
+                                  String vehicleType, String plate, String color, double rating,
+                                  double lat, double lng, String avatarUrl) {
+        User driverUser = userRepository.findByUsername(username).orElseGet(() -> {
+            if (userRepository.existsByEmail(email)) return null;
+            User u = new User();
+            u.setUsername(username);
+            u.setEmail(email);
+            u.setFullName(fullName);
+            u.setPhone(phone);
+            u.setRole("driver");
+            u.setAvatarUrl(avatarUrl);
+            u.setIsActive(true);
+            u.setPassword(passwordEncoder.encode("driver123"));
+            return userRepository.save(u);
+        });
+        if (driverUser == null) return;
+
+        Driver driver = new Driver();
+        driver.setUserId(driverUser.getId());
+        driver.setVehicleType(vehicleType);
+        driver.setVehiclePlate(plate);
+        driver.setVehicleColor(color);
+        driver.setAvatarUrl(avatarUrl);
+        driver.setStatus("available");
+        driver.setRating(rating);
+        driver.setCurrentLat(lat);
+        driver.setCurrentLng(lng);
+        driver.setTotalDeliveries(0);
+        driver.setIsActive(true);
+        driverRepository.save(driver);
+    }
+
+    private void seedReviews(User demoCustomer) {
+        if (reviewRepository.count() > 0) return;
+        List<Product> products = productRepository.findAll();
+        if (products.isEmpty()) return;
+
+        Long userId = demoCustomer != null ? demoCustomer.getId() : null;
+        Product special = findProductByName(products, "Bánh Canh Cá Lóc Đặc Biệt", products.get(0));
+        Product steamed = findProductByName(products, "Bánh Canh Cá Lóc Hấp Truyền Thống", products.get(0));
+        Product head = findProductByName(products, "Bánh Canh Đầu Lòng Cá Lóc", products.get(0));
+        Product drink = findProductByName(products, "Nước Sâm Cỏ Ngọt", products.get(0));
+
+        reviewRepository.saveAll(List.of(
+                review(userId, special, "Lê Thanh Vy", 5, "Nước dùng củ nén thơm nức, cá lóc hấp ngọt thịt không tanh, để nước dùng riêng giao tới vẫn còn nóng hổi!"),
+                review(userId, special, "Phạm Ngọc Thạch", 5, "Tô đặc biệt đầy ắp topping, chả cua Huế dai ngon. Sẽ ủng hộ quán dài dài."),
+                review(userId, steamed, "Trần Hoàng Anh", 5, "Sợi bột lọc dai sần sật, ăn kèm ớt xanh rất chuẩn vị miền Trung."),
+                review(userId, head, "Võ Minh Quân", 4, "Đầu lòng cá lóc làm sạch, béo ngậy không bị đắng. Giao hàng nhanh."),
+                review(userId, drink, "Nguyễn Thu Hà", 5, "Nước sâm cỏ ngọt thanh mát, uống kèm bánh canh nóng cực hợp.")
+        ));
+        log.info("Đã khởi tạo 5 đánh giá món ăn mẫu.");
+    }
+
+    private static Product findProductByName(List<Product> products, String name, Product fallback) {
+        return products.stream().filter(p -> name.equals(p.getName())).findFirst().orElse(fallback);
+    }
+
+    private static Review review(Long userId, Product product, String customerName, int rating, String comment) {
+        Review r = new Review();
+        r.setUserId(userId);
+        r.setProductId(product.getId());
+        r.setProductName(product.getName());
+        r.setCustomerName(customerName);
+        r.setRating(rating);
+        r.setComment(comment);
+        r.setIsApproved(true);
+        return r;
+    }
+
     private static Role role(String name, String displayName, String desc) {
         Role r = new Role();
         r.setName(name);
@@ -221,6 +378,7 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
         p.setCategoryName(cat.getName());
         p.setIsBestSeller(bestSeller);
         p.setIsAvailable(true);
+        p.setImageUrl(DEFAULT_PRODUCT_IMAGES.get(name));
         p.setPreparationTime(prepMin);
         return p;
     }
