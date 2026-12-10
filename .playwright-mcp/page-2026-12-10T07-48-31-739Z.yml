@@ -1,0 +1,102 @@
+- generic [ref=e3]:
+  - navigation [ref=e4]:
+    - generic [ref=e6]:
+      - generic [ref=e9] [cursor=pointer]:
+        - generic [ref=e10]: Bánh Canh Cá Lóc
+        - generic [ref=e11]: Miền Trung
+      - generic [ref=e12]:
+        - button "Trang Chủ" [ref=e13]
+        - button "Thực Đơn" [ref=e14]
+        - button "Về Chúng Tôi" [ref=e15]
+        - button "Theo Dõi Đơn Hàng" [ref=e16]
+      - generic [ref=e17]:
+        - button "Chuyển sang chế độ tối" [ref=e18]
+        - button [ref=e21]
+        - button "Đăng Nhập" [ref=e26]
+  - main [ref=e30]:
+    - generic [ref=e31]:
+      - generic [ref=e32]:
+        - generic [ref=e33]: Miễn phí giao hàng
+        - generic [ref=e34]:
+          - generic [ref=e35]: ĐẶC SẢN MIỀN TRUNG - ĐĂNG KÝ MỚI NHẬN QUÀ TO
+          - heading "Thưởng thức hương vị bánh canh cá lóc chuẩn vị Trung béo bùi đậm vị!" [level=2] [ref=e36]
+          - paragraph [ref=e37]: Từng sợi bánh canh tinh bột gạo sạch mộc mạc và bột lọc dai dai hòa quyện vào nước dùng ngọt lịm ngọt mát hầm liên tục 8 tiếng từ xương cá lóc nguyên chất. Đậm vị nén nướng thơm cay đặc trưng!
+          - generic [ref=e38]:
+            - button "Đặt món ngay giảm 20%" [ref=e39]
+            - link "Tìm hiểu bí quyết truyền nghề" [ref=e40] [cursor=pointer]:
+              - /url: "#about-section"
+          - generic [ref=e41]:
+            - generic [ref=e43]:
+              - strong [ref=e44]: 20+
+              - text: Món ngon
+            - generic [ref=e46]:
+              - strong [ref=e47]: 5.000+
+              - text: Khách hàng
+            - generic [ref=e49]:
+              - strong [ref=e50]: 25 Năm
+              - text: Kinh nghiệm
+      - generic [ref=e51]:
+        - generic [ref=e53]:
+          - heading "Hương Vị Sánh Thơm" [level=4] [ref=e54]
+          - paragraph [ref=e55]: Sợi bánh xắt mỏng bùi ngậy quyện tóp mỡ sả ớt sừng.
+        - generic [ref=e57]:
+          - heading "Giao Hàng Thời Gian Thực" [level=4] [ref=e58]
+          - paragraph [ref=e59]: Hệ thống phân Shipper siêu tốc, húp nước lèo nóng rẫy.
+        - generic [ref=e61]:
+          - heading "Thanh Toán Điện Tử" [level=4] [ref=e62]
+          - paragraph [ref=e63]: Quét mã QR Momo, VNPay an toàn, bảo mật tuyệt đối.
+      - generic [ref=e65]:
+        - generic [ref=e66]:
+          - generic [ref=e67]: Nổi bật nhất hôm nay
+          - heading "Món Ngon Bán Chạy Nhất Quán" [level=3] [ref=e68]
+        - button "Xem tất cả 0 Món →" [ref=e69]
+      - generic [ref=e71]:
+        - generic [ref=e72]:
+          - text: Bánh canh cá lóc miền trung
+          - heading "Hành Trình Gửi Gắm Tình Quê Qua Từng Tô Bánh Canh Sóng Sánh" [level=2] [ref=e73]
+        - generic [ref=e75]:
+          - generic [ref=e76]:
+            - heading "Bảo tồn cốt cách hương vị truyền thống" [level=3] [ref=e77]
+            - paragraph [ref=e78]: Chúng tôi sinh ra từ miền di sản Trung bộ đầy nắng gió, nơi bàn tay của người mẹ gom từng hạt gạo sạch thơm lừng xay nhào nặn sợi, nấu bát canh nực nồng ấm áp xoa dịu cái se lạnh chiều mưa.
+            - paragraph [ref=e79]:
+              - text: Thương hiệu
+              - strong [ref=e80]: Bánh Canh Cá Lóc Miền Trung
+              - text: "mang trọn tâm huyết gìn giữ nguồn nguyên liệu tinh khôi: củ nén thanh nồng, ớt bột cay cay nồng đượm, sả sấy tơi, chả cua chính thống xứ Huế cùng dĩa tóp mỡ giòn rụm bùi béo."
+            - generic [ref=e81]: "\"Nhìn khói bốc lên nghi ngút, húp muỗng súp nóng rực vị củ nén nồng nàn cay rát đầu lưỡi... Ấy là lúc hương vị quê hương đánh thức giác quan.\""
+          - generic [ref=e82]:
+            - generic [ref=e83]:
+              - heading "Hương Vị Củ Nén Đặc Trưng" [level=4] [ref=e87]
+              - paragraph [ref=e88]: Sử dụng Củ Nén (Hành tăm) - loại củ gia vị độc quyền của mảnh đất miền Trung đầy nắng gió, phi thơm vàng ruộm khử tanh tuyệt hảo cho cá lóc đồng.
+            - generic [ref=e89]:
+              - heading "Cá Lóc Đồng Sạch Sẽ" [level=4] [ref=e94]
+              - paragraph [ref=e95]: Cá lóc được tuyển chọn kỹ lưỡng, lóc phi lê luộc gỡ xương tỉ mỉ. Phần xương và đầu cá dùng hầm nước cốt súp thanh ngọt đậm vị thơm quyến rũ.
+            - generic [ref=e96]:
+              - heading "Lựa Chọn Sợi Bánh Độc Bản" [level=4] [ref=e101]
+              - paragraph [ref=e102]: Khách hàng có thể linh hoạt chọn Sợi Bột Gạo mềm mại thanh tao hoặc Sợi Bột Lọc dai dai ngọt bùi tự nhiên được nhào nặn quết tay mới mỗi sáng.
+            - generic [ref=e103]:
+              - heading "Tự hào Thương hiệu Việt" [level=4] [ref=e107]
+              - paragraph [ref=e108]: Giữ trọn công thức nấu gia truyền từ năm 1998, kết hợp dịch vụ giao hàng thông minh, tiện ích thanh toán điện tử thời thượng.
+        - generic [ref=e109]:
+          - generic [ref=e110]:
+            - generic [ref=e111]: "1998"
+            - generic [ref=e112]: Năm thành lập
+          - generic [ref=e113]:
+            - generic [ref=e114]: 20+
+            - generic [ref=e115]: Món ăn đặc sắc
+          - generic [ref=e116]:
+            - generic [ref=e117]: 5.000+
+            - generic [ref=e118]: Khách hàng thân thiết
+          - generic [ref=e119]:
+            - generic [ref=e120]: 15+
+            - generic [ref=e121]: Nhân viên tận tâm
+  - contentinfo [ref=e122]:
+    - generic [ref=e123]:
+      - generic [ref=e124]:
+        - generic [ref=e125]: Bánh Canh Cá Lóc Miền Trung
+        - paragraph [ref=e126]: Đậm đà tình Trung Bộ, nước súp ngạt nào củ nén xoa dịu lòng muôn năm.
+        - paragraph [ref=e127]: © 1998 - 2026 • Since 1998. Built with React.js & Java Spring Boot.
+      - generic [ref=e128]:
+        - button "Trang Chủ" [ref=e129]
+        - button "Thực Đơn" [ref=e130]
+        - button "Về Chúng Tôi" [ref=e131]
+        - button "Theo Dõi Đơn Hàng" [ref=e132]

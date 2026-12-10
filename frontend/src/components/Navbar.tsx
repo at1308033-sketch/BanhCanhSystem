@@ -101,6 +101,7 @@ export function Navbar({
             {/* Shopping Cart button */}
             <button
               onClick={onOpenCart}
+              aria-label={cartCount > 0 ? `Mở giỏ hàng (${cartCount} món)` : 'Mở giỏ hàng'}
               className="relative p-2 text-[#3E2F26] dark:text-[#EAE3D2] hover:text-[#D97706] transition-colors duration-200 rounded-full hover:bg-[#F3F0E9] dark:hover:bg-[#2D2321]"
             >
               <ShoppingCart className="w-5 h-5 lg:w-6 lg:h-6" />
@@ -168,6 +169,8 @@ export function Navbar({
             {/* Mobile menu Button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+              aria-expanded={mobileMenuOpen}
               className="p-2 md:hidden text-[#3E2F26] dark:text-[#EAE3D2] hover:text-[#D97706] focus:outline-none"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}

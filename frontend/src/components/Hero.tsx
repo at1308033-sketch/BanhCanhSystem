@@ -16,9 +16,9 @@ export function Hero({ onOrderNow }: HeroProps) {
         <span className="bg-white/90 dark:bg-[#1C1311]/90 backdrop-blur px-3 py-1.5 rounded-full text-xs font-bold text-[#D97706] mb-4 inline-block tracking-wide shadow-xs border border-transparent dark:border-[#2D2321] animate-pulse">
           ĐẶC SẢN MIỀN TRUNG - ĐĂNG KÝ MỚI NHẬN QUÀ TO
         </span>
-        <h2 className="text-3xl sm:text-5xl font-serif font-black text-[#2D241E] dark:text-[#FAF8F5] leading-tight mb-4">
+        <h1 className="text-3xl sm:text-5xl font-serif font-black text-[#2D241E] dark:text-[#FAF8F5] leading-tight mb-4">
           Thưởng thức hương vị bánh canh cá lóc chuẩn vị Trung béo bùi đậm vị!
-        </h2>
+        </h1>
         <p className="text-sm sm:text-base text-[#3E2F26] dark:text-[#EAE3D2] mb-6 max-w-lg leading-relaxed">
           Từng sợi bánh canh tinh bột gạo sạch mộc mạc và bột lọc dai dai hòa quyện vào nước dùng ngọt lịm ngọt mát hầm liên tục 8 tiếng từ xương cá lóc nguyên chất. Đậm vị nén nướng thơm cay đặc trưng!
         </p>
