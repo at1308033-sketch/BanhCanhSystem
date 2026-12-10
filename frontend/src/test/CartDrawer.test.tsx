@@ -105,4 +105,15 @@ describe('CartDrawer', () => {
     fireEvent.click(plusButtons[0]);
     expect(onUpdateQuantity).toHaveBeenCalledWith(0, 3);
   });
+
+  it('displays free-ship progress bar below 150,000đ and unlocked message at 150,000đ+', () => {
+    const { rerender } = render(<CartDrawer {...defaultProps} cartItems={mockCartItems} />);
+    // mockCartItems subtotal is 135,000đ -> needs 15,000đ more
+    expect(screen.getByText(/15\.000đ/)).toBeInTheDocument();
+    expect(screen.getByText(/để được Miễn phí giao hàng/)).toBeInTheDocument();
+
+    const freeShipItems: CartItem[] = [{ product: mockProduct1, quantity: 3 }]; // 195,000đ
+    rerender(<CartDrawer {...defaultProps} cartItems={freeShipItems} />);
+    expect(screen.getByText(/Bạn đã đủ điều kiện Miễn phí giao hàng!/)).toBeInTheDocument();
+  });
 });

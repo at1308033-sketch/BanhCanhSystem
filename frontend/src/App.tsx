@@ -14,7 +14,7 @@ import { AuthModal } from './components/AuthModal';
 
 import { Product, CartItem, User, Order, Driver, OrderStatus, ProductReview, OrderItem, ProductOption, Promotion, Category } from './types';
 import { ApiService, clearAuthToken, getAuthToken } from './services/api';
-import { Sparkles, Utensils, MessageCircle, Heart, Info, Clock, CheckCircle2, ShoppingCart } from 'lucide-react';
+import { Sparkles, Utensils, MessageCircle, Heart, Info, Clock, CheckCircle2, ShoppingCart, Flame, Bike, UtensilsCrossed, QrCode, Search, X, MapPin, Phone } from 'lucide-react';
 import { Toaster, Toast } from './components/Toaster';
 
 export default function App() {
@@ -163,6 +163,8 @@ export default function App() {
   // 'all' | 'bestsellers' | a real category id (as string) — categories are loaded live
   // from the backend so this always reflects whatever exists in Quản Lý Danh Mục, not a hardcoded list.
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [menuSearch, setMenuSearch] = useState<string>('');
+  const [menuSort, setMenuSort] = useState<'default' | 'bestseller' | 'price-asc' | 'price-desc'>('default');
   const menuTabsRef = useRef<HTMLDivElement>(null);
   const menuTabs = useMemo(() => [
     { id: 'all', label: 'Tất cả' },
@@ -961,14 +963,44 @@ export default function App() {
     showToast('Cảm ơn bạn đã xác nhận nhận hàng! Chúc ngon miệng 🍲', 'success', 'Hoàn tất đơn hàng');
   };
 
-  const filteredProducts = products.filter(p => {
-    if (!p.isAvailable) return false;
-    if (selectedCategory === 'all') return true;
-    if (selectedCategory === 'bestsellers') return p.isBestSeller;
-    const cat = categories.find(c => String(c.id) === selectedCategory);
-    if (!cat) return false;
-    return p.categoryId === cat.id || p.categoryName === cat.name;
-  });
+  const filteredProducts = useMemo(() => {
+    const query = menuSearch.trim().toLowerCase();
+    const list = products.filter(p => {
+      if (!p.isAvailable) return false;
+      if (query) {
+        const hay = `${p.name} ${p.description || ''} ${p.categoryName || ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      if (selectedCategory === 'all') return true;
+      if (selectedCategory === 'bestsellers') return p.isBestSeller;
+      const cat = categories.find(c => String(c.id) === selectedCategory);
+      if (!cat) return false;
+      return p.categoryId === cat.id || p.categoryName === cat.name;
+    });
+    if (menuSort === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
+    if (menuSort === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
+    if (menuSort === 'bestseller') return [...list].sort((a, b) => Number(b.isBestSeller) - Number(a.isBestSeller));
+    return list;
+  }, [products, categories, selectedCategory, menuSearch, menuSort]);
+
+  const cartItemCount = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
+    [cartItems]
+  );
+
+  const cartSubtotal = useMemo(
+    () =>
+      cartItems.reduce(
+        (sum, item) =>
+          sum +
+          (item.product.price +
+            (item.toppings || []).reduce((s, t) => s + t.price, 0) +
+            (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) *
+            item.quantity,
+        0
+      ),
+    [cartItems]
+  );
 
   // Mỗi khách chỉ thấy đơn của chính mình: theo userId (đã đăng nhập) hoặc theo danh
   // sách đơn đã tạo trên trình duyệt này (khách vãng lai). Admin thấy tất cả.
@@ -1198,60 +1230,97 @@ export default function App() {
             <Hero onOrderNow={() => setActiveTab('menu')} />
 
             {/* Quick Highlights Info Cards under banner */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              
-              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-xs flex flex-col justify-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Flame className="w-5 h-5" aria-hidden="true" />
+                </div>
                 <div>
-                  <h4 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Hương Vị Sánh Thơm</h4>
-                  <p className="text-[11px] text-[#8B7E74] dark:text-[#B2A496] mt-0.5">Sợi bánh xắt mỏng bùi ngậy quyện tóp mỡ sả ớt sừng.</p>
+                  <h2 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Hương Vị Sánh Thơm</h2>
+                  <p className="text-xs text-[#6B5E54] dark:text-[#B2A496] mt-1 leading-relaxed">Sợi bánh xắt mỏng bùi ngậy quyện nước dùng củ nén thơm cay.</p>
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-xs flex flex-col justify-center">
+              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Bike className="w-5 h-5" aria-hidden="true" />
+                </div>
                 <div>
-                  <h4 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Giao Hàng Thời Gian Thực</h4>
-                  <p className="text-[11px] text-[#8B7E74] dark:text-[#B2A496] mt-0.5">Hệ thống phân Shipper siêu tốc, húp nước lèo nóng rẫy.</p>
+                  <h2 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Giao Hàng Thời Gian Thực</h2>
+                  <p className="text-xs text-[#6B5E54] dark:text-[#B2A496] mt-1 leading-relaxed">Theo dõi tài xế trực tiếp, để nước dùng riêng giữ nóng trọn vị.</p>
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-xs flex flex-col justify-center">
+              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <UtensilsCrossed className="w-5 h-5" aria-hidden="true" />
+                </div>
                 <div>
-                  <h4 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Thanh Toán Điện Tử</h4>
-                  <p className="text-[11px] text-[#8B7E74] dark:text-[#B2A496] mt-0.5 font-sans">Quét mã QR Momo, VNPay an toàn, bảo mật tuyệt đối.</p>
+                  <h2 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Ăn Tại Quán & Mang Về</h2>
+                  <p className="text-xs text-[#6B5E54] dark:text-[#B2A496] mt-1 leading-relaxed">Đặt bàn A01–VIP01 trực tuyến hoặc tự đến quán lấy không cần chờ.</p>
                 </div>
               </div>
 
+              <div className="bg-white dark:bg-[#1C1311] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <QrCode className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="font-bold text-[#2D241E] dark:text-[#FAF8F5] text-sm">Thanh Toán Linh Hoạt</h2>
+                  <p className="text-xs text-[#6B5E54] dark:text-[#B2A496] mt-1 leading-relaxed">Hỗ trợ COD tiền mặt, ví MoMo và tự động tích điểm thành viên.</p>
+                </div>
+              </div>
             </div>
 
             {/* BEST SELLING HIGHLIGHTS */}
             <div>
-              <div className="flex justify-between items-end mb-6">
+              <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
                 <div>
-                  <span className="text-[#D97706] text-xs font-mono font-black uppercase tracking-widest block">Nổi bật nhất hôm nay</span>
-                  <h3 className="text-2xl font-serif font-bold text-[#2D241E] dark:text-[#FAF8F5] mt-0.5">Món Ngon Bán Chạy Nhất Quán</h3>
+                  <span className="text-[#B45309] dark:text-amber-400 text-xs font-mono font-bold uppercase tracking-widest block">Nổi bật nhất hôm nay</span>
+                  <h2 className="text-2xl font-serif font-bold text-[#2D241E] dark:text-[#FAF8F5] mt-0.5">Món Ngon Bán Chạy Nhất Quán</h2>
                 </div>
                 <button 
+                  type="button"
                   onClick={() => {
                     setSelectedCategory('all');
                     setActiveTab('menu');
                   }}
-                  className="text-xs font-black text-[#D97706] hover:underline"
+                  className="text-xs font-bold text-[#B45309] dark:text-amber-400 hover:underline cursor-pointer"
                 >
-                  Xem tất cả {products.length} Món →
+                  {isLoadingBackend && products.length === 0 ? 'Đang tải thực đơn...' : `Xem tất cả ${products.length} Món →`}
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
-                {products.filter(p => p.isBestSeller && p.isAvailable).map((product) => (
-                  <ProductCard 
-                    key={product.id}
-                    product={product}
-                    onAddToCart={handleAddToCart}
-                    reviews={reviews}
-                    productOptions={productOptions}
-                  />
-                ))}
-              </div>
+              {isLoadingBackend && products.length === 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6" role="status" aria-busy="true" aria-label="Đang tải món ngon bán chạy">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] overflow-hidden animate-pulse">
+                      <div className="aspect-[16/10] bg-[#EFEAE0] dark:bg-[#251A18]" />
+                      <div className="p-4 space-y-3">
+                        <div className="h-4 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-3/4" />
+                        <div className="h-3 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-full" />
+                        <div className="h-3 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-2/3" />
+                        <div className="flex justify-between pt-2">
+                          <div className="h-5 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-20" />
+                          <div className="h-8 bg-[#EFEAE0] dark:bg-[#251A18] rounded-xl w-16" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
+                  {products.filter(p => p.isBestSeller && p.isAvailable).map((product) => (
+                    <ProductCard 
+                      key={product.id}
+                      product={product}
+                      onAddToCart={handleAddToCart}
+                      reviews={reviews}
+                      productOptions={productOptions}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* About us snippet display */}
@@ -1264,60 +1333,149 @@ export default function App() {
 
         {/* VIEW 2: PRODUCT MENU */}
         {activeTab === 'menu' && (
-          <div className="space-y-8">
-            <div className="text-center max-w-xl mx-auto">
-              <h2 className="text-3xl font-serif font-bold text-[#2D241E] dark:text-[#FAF8F5]">Thực Đơn Đậm Chất Miền Trung</h2>
-              <p className="text-xs text-[#8B7E74] dark:text-[#B2A496] mt-1.5 leading-relaxed">
-                Tất cả sản phẩm đều được sơ chế tươi mới vệ sinh trong ngày. Cam kết không bột ngọt hóa học, nước dùng ngọt thanh từ 100% xương rơm hầm cá.
-              </p>
+          <div className="space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">
+              <div>
+                <span className="text-[#B45309] dark:text-amber-400 text-xs font-mono font-bold uppercase tracking-widest block">
+                  Nấu mới mỗi sáng
+                </span>
+                <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#2D241E] dark:text-[#FAF8F5] mt-1">
+                  Thực Đơn Đậm Chất Miền Trung
+                </h1>
+                <p className="text-xs sm:text-sm text-[#6B5E54] dark:text-[#B2A496] mt-1 max-w-2xl leading-relaxed">
+                  Tất cả nguyên liệu sơ chế tươi mới mỗi ngày. Nước dùng hầm xương cá lóc thanh ngọt tự nhiên, chọn sợi bột gạo hoặc bột lọc theo ý thích.
+                </p>
+              </div>
+
+              {/* Search & Sort Controls */}
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="w-4 h-4 text-[#6B5E54] dark:text-[#B2A496] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="Tìm kiếm món ăn"
+                    value={menuSearch}
+                    onChange={e => setMenuSearch(e.target.value)}
+                    placeholder="Tìm món bánh canh, chả cua..."
+                    className="w-full pl-9 pr-8 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E5E1D8] dark:border-[#2D2321] bg-white dark:bg-[#1C1311] text-[#2D241E] dark:text-[#FAF8F5]"
+                  />
+                  {menuSearch && (
+                    <button
+                      type="button"
+                      aria-label="Xóa từ khóa tìm kiếm"
+                      onClick={() => setMenuSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B5E54] hover:text-[#2D241E] dark:hover:text-[#FAF8F5] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  aria-label="Sắp xếp thực đơn"
+                  value={menuSort}
+                  onChange={e => setMenuSort(e.target.value as 'default' | 'bestseller' | 'price-asc' | 'price-desc')}
+                  className="px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-[#E5E1D8] dark:border-[#2D2321] bg-white dark:bg-[#1C1311] text-[#2D241E] dark:text-[#FAF8F5] cursor-pointer"
+                >
+                  <option value="default">Sắp xếp: Mặc định</option>
+                  <option value="bestseller">Bán chạy nhất</option>
+                  <option value="price-asc">Giá: Thấp → Cao</option>
+                  <option value="price-desc">Giá: Cao → Thấp</option>
+                </select>
+              </div>
             </div>
 
-            {/* Categories filter segment — horizontally scrollable with prev/next arrows */}
-            <div className="relative flex items-center gap-2 max-w-full">
-              <button
-                onClick={() => { const el = document.getElementById('menu-tabs-scroll'); if (el) el.scrollBy({ left: -200, behavior: 'smooth' }); }}
-                className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[#2D241E] dark:bg-[#FAF8F5] text-white dark:text-[#2D241E] text-sm font-bold hover:opacity-90 transition shadow-sm"
-                aria-label="Danh mục trước"
-              >‹</button>
-              <div id="menu-tabs-scroll" ref={menuTabsRef}
-                className="flex gap-2.5 overflow-x-auto scroll-smooth py-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                {menuTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setSelectedCategory(tab.id)}
-                    className={`shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                      selectedCategory === tab.id
-                        ? 'bg-[#2D241E] dark:bg-[#FAF8F5] text-white dark:text-[#2D241E] border-[#2D241E] dark:border-[#FAF8F5]'
-                        : 'bg-white dark:bg-[#1C1311] text-[#3E2F26] dark:text-[#EAE3D2] border border-[#E5E1D8] dark:border-[#2D2321] hover:bg-[#F3F0E9] dark:hover:bg-[#251A18]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
+            {/* Categories filter segment + count */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex items-center gap-2 max-w-full flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => { const el = document.getElementById('menu-tabs-scroll'); if (el) el.scrollBy({ left: -200, behavior: 'smooth' }); }}
+                  className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-white dark:bg-[#1C1311] border border-[#E5E1D8] dark:border-[#2D2321] text-[#2D241E] dark:text-[#FAF8F5] text-sm font-bold hover:border-[#D97706] transition cursor-pointer"
+                  aria-label="Danh mục trước"
+                >‹</button>
+                <div id="menu-tabs-scroll" ref={menuTabsRef}
+                  className="flex gap-2 overflow-x-auto scroll-smooth py-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                  {menuTabs.map((tab) => (
+                    <button
+                      type="button"
+                      key={tab.id}
+                      onClick={() => setSelectedCategory(tab.id)}
+                      className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer border ${
+                        selectedCategory === tab.id
+                          ? 'bg-[#2D241E] dark:bg-[#FAF8F5] text-white dark:text-[#2D241E] border-[#2D241E] dark:border-[#FAF8F5]'
+                          : 'bg-white dark:bg-[#1C1311] text-[#3E2F26] dark:text-[#EAE3D2] border-[#E5E1D8] dark:border-[#2D2321] hover:border-[#D97706]/60'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { const el = document.getElementById('menu-tabs-scroll'); if (el) el.scrollBy({ left: 200, behavior: 'smooth' }); }}
+                  className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-white dark:bg-[#1C1311] border border-[#E5E1D8] dark:border-[#2D2321] text-[#2D241E] dark:text-[#FAF8F5] text-sm font-bold hover:border-[#D97706] transition cursor-pointer"
+                  aria-label="Danh mục sau"
+                >›</button>
+              </div>
+              <span className="text-xs font-medium text-[#6B5E54] dark:text-[#B2A496] shrink-0">
+                Hiển thị <strong className="text-[#2D241E] dark:text-[#FAF8F5]">{filteredProducts.length}</strong> món
+              </span>
+            </div>
+
+            {/* Grid display products / Skeleton / Empty state */}
+            {isLoadingBackend && products.length === 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6" role="status" aria-busy="true" aria-label="Đang tải thực đơn">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] overflow-hidden animate-pulse">
+                    <div className="aspect-[16/10] bg-[#EFEAE0] dark:bg-[#251A18]" />
+                    <div className="p-4 space-y-3">
+                      <div className="h-4 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-3/4" />
+                      <div className="h-3 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-full" />
+                      <div className="h-8 bg-[#EFEAE0] dark:bg-[#251A18] rounded-xl w-full mt-4" />
+                    </div>
+                  </div>
                 ))}
               </div>
-              <button
-                onClick={() => { const el = document.getElementById('menu-tabs-scroll'); if (el) el.scrollBy({ left: 200, behavior: 'smooth' }); }}
-                className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[#2D241E] dark:bg-[#FAF8F5] text-white dark:text-[#2D241E] text-sm font-bold hover:opacity-90 transition shadow-sm"
-                aria-label="Danh mục sau"
-              >›</button>
-            </div>
-
-            {/* Grid display products */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
-              {filteredProducts.map((product) => (
-                <ProductCard 
-                  key={product.id}
-                  product={product}
-                  onAddToCart={handleAddToCart}
-                  reviews={reviews}
-                  productOptions={productOptions}
-                />
-              ))}
-            </div>
+            ) : filteredProducts.length === 0 ? (
+              <div role="status" className="bg-white dark:bg-[#1C1311] border border-[#E5E1D8] dark:border-[#2D2321] rounded-2xl p-12 text-center">
+                <Search className="w-10 h-10 text-[#B45309]/50 mx-auto mb-3" aria-hidden="true" />
+                <h2 className="font-bold text-base text-[#2D241E] dark:text-[#FAF8F5]">Không tìm thấy món ăn phù hợp</h2>
+                <p className="text-xs text-[#6B5E54] dark:text-[#B2A496] mt-1">
+                  Hãy thử từ khóa khác hoặc xem lại toàn bộ thực đơn của quán.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuSearch('');
+                    setSelectedCategory('all');
+                    setMenuSort('default');
+                  }}
+                  className="mt-4 px-4 py-2 bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                >
+                  Xóa bộ lọc
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
+                {filteredProducts.map((product) => (
+                  <ProductCard 
+                    key={product.id}
+                    product={product}
+                    onAddToCart={handleAddToCart}
+                    reviews={reviews}
+                    productOptions={productOptions}
+                  />
+                ))}
+              </div>
+            )}
 
             {/* Highlighted info */}
-            <div className="p-4 bg-[#F1EDE4] dark:bg-[#251A18] text-center rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] text-xs max-w-md mx-auto text-[#2D241E] dark:text-[#EAE3D2]">
-              🥫 <strong>Lưu ý:</strong> Sợi bánh canh nặn tay có độ dai tự nhiên. Nếu quý khách muốn nấu sẵn sợi bánh mềm rục hơn, vui lòng ghi chú lại khi tiến hành thêm món vào giỏ hàng!
+            <div className="p-4 bg-[#F3EFE6] dark:bg-[#231917] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] text-xs text-[#3E2F26] dark:text-[#EAE3D2] flex items-center gap-3">
+              <Info className="w-4 h-4 text-[#B45309] dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <p>
+                <strong>Mẹo nhỏ từ bếp:</strong> Sợi bánh canh nặn tay có độ dai tự nhiên. Khi đặt giao xa, hãy chọn chip <em>"Để nước dùng riêng"</em> để khi nhận món vẫn giữ nguyên độ dai nóng hổi!
+              </p>
             </div>
           </div>
         )}
@@ -1407,27 +1565,54 @@ export default function App() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-white dark:bg-[#1C1311] border-t border-[#E5E1D8] dark:border-[#2D2321] mt-12 py-8 text-xs text-[#8B7E74] dark:text-[#B2A496] font-medium font-mono transition-colors duration-300">
+      <footer className="bg-white dark:bg-[#1C1311] border-t border-[#E5E1D8] dark:border-[#2D2321] mt-12 py-8 text-xs text-[#6B5E54] dark:text-[#B2A496] transition-colors duration-300">
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-5 text-center md:text-left">
-            <span className="font-serif text-sm font-black text-[#2D241E] dark:text-[#FAF8F5] block font-sans">Bánh Canh Cá Lóc Miền Trung</span>
-            <p className="mt-1 text-[11px] leading-relaxed">Đậm đà tình Trung Bộ, nước súp ngạt nào củ nén xoa dịu lòng muôn năm.</p>
-            <p className="mt-3 text-[9px] text-[#8B7E74] dark:text-[#B2A496]/70">© 1998 - 2026 • Since 1998. Built with React.js & Java Spring Boot.</p>
+          <div className="md:col-span-5 text-center md:text-left space-y-1.5">
+            <span className="font-serif text-base font-black text-[#2D241E] dark:text-[#FAF8F5] block">Bánh Canh Cá Lóc Miền Trung</span>
+            <p className="text-xs leading-relaxed">Đậm đà tình Trung Bộ — Giao nóng tận nơi • Tự đến lấy • Ăn tại quán (Bàn A01–VIP01).</p>
+            <div className="flex flex-wrap justify-center md:justify-start gap-x-4 gap-y-1 text-[11px] pt-1">
+              <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" /> 01 Võ Văn Ngân, Thủ Đức, TP.HCM</span>
+              <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" /> 06:30 – 21:30 hằng ngày</span>
+              <span className="inline-flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" /> 0905 112 233</span>
+            </div>
+            <p className="pt-2 text-[11px] text-[#6B5E54]/80 dark:text-[#B2A496]/70 font-mono">© 1998 – 2026 Bánh Canh Cá Lóc Miền Trung.</p>
           </div>
           
-          <div className="md:col-span-7 flex flex-wrap justify-center md:justify-end gap-5 text-[10px] uppercase tracking-wider font-bold">
-            <button onClick={() => setActiveTab('home')} className="hover:text-[#D97706]">Trang Chủ</button>
-            <button onClick={() => setActiveTab('menu')} className="hover:text-[#D97706]">Thực Đơn</button>
-            <button onClick={() => setActiveTab('about')} className="hover:text-[#D97706]">Về Chúng Tôi</button>
-            <button onClick={() => setActiveTab('tracking')} className="hover:text-[#D97706]">Theo Dõi Đơn Hàng</button>
+          <div className="md:col-span-7 flex flex-wrap justify-center md:justify-end gap-5 text-xs font-semibold">
+            <button type="button" onClick={() => setActiveTab('home')} className="hover:text-[#B45309] dark:hover:text-amber-400 py-1 cursor-pointer">Trang Chủ</button>
+            <button type="button" onClick={() => setActiveTab('menu')} className="hover:text-[#B45309] dark:hover:text-amber-400 py-1 cursor-pointer">Thực Đơn</button>
+            <button type="button" onClick={() => setActiveTab('about')} className="hover:text-[#B45309] dark:hover:text-amber-400 py-1 cursor-pointer">Về Chúng Tôi</button>
+            <button type="button" onClick={() => setActiveTab('tracking')} className="hover:text-[#B45309] dark:hover:text-amber-400 py-1 cursor-pointer">Theo Dõi Đơn Hàng</button>
             {user && (user.role === 'admin' || user.role === 'super_admin') && (
-              <button onClick={() => setActiveTab('admin')} className="text-[#D97706] hover:underline">
-                Quản Lý ⚙️
+              <button type="button" onClick={() => setActiveTab('admin')} className="text-[#B45309] dark:text-amber-400 hover:underline py-1 cursor-pointer">
+                Quản Lý
               </button>
             )}
           </div>
         </div>
       </footer>
+
+      {/* FLOATING QUICK-CHECKOUT CART BAR */}
+      {cartItemCount > 0 && !cartOpen && !showConfirmation && (
+        <div className="fixed bottom-5 right-5 z-40">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            aria-label={`Mở giỏ hàng gồm ${cartItemCount} món, tổng ${cartSubtotal.toLocaleString('vi-VN')} đồng`}
+            className="flex items-center gap-3 bg-[#2D241E] dark:bg-[#D97706] hover:bg-[#3E2F26] dark:hover:bg-[#B45309] text-white px-5 py-3.5 rounded-2xl shadow-xl border border-white/10 transition-all cursor-pointer"
+          >
+            <span className="relative flex items-center justify-center">
+              <ShoppingCart className="w-5 h-5 text-amber-300 dark:text-white" aria-hidden="true" />
+              <span className="absolute -top-2 -right-2.5 bg-[#D97706] dark:bg-[#2D241E] text-white text-[10px] font-black min-w-4 h-4 px-1 rounded-full flex items-center justify-center">
+                {cartItemCount}
+              </span>
+            </span>
+            <span className="text-xs font-bold border-l border-white/20 pl-3">
+              Giỏ hàng • <strong className="text-amber-300 dark:text-white">{cartSubtotal.toLocaleString('vi-VN')}đ</strong>
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* POPUP: SHOPPING CART SLIDE OVERVIEW */}
       <CartDrawer 

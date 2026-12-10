@@ -228,6 +228,7 @@ export interface ProductReview {
   customerName: string;
   rating: number;
   comment: string;
+  adminReply?: string;
   createdAt: string;
 }
 

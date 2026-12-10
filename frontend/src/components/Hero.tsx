@@ -1,76 +1,122 @@
 import React from 'react';
+import { ArrowRight, Award, Clock, Flame, MapPin, Truck, Users, UtensilsCrossed } from 'lucide-react';
 
 interface HeroProps {
   onOrderNow: () => void;
 }
 
+const HERO_DISH_IMAGE =
+  'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&q=85&w=1200';
+
 export function Hero({ onOrderNow }: HeroProps) {
   return (
-    <section className="bg-[#F1EDE4] dark:bg-[#251A18] rounded-3xl p-6 sm:p-10 relative overflow-hidden shrink-0 border border-[#E5E1D8] dark:border-[#2D2321] shadow-sm my-6 transition-colors duration-300">
-      {/* Miễn phí giao hàng banner */}
-      <div className="absolute top-0 right-0 bg-[#D97706] text-white text-xs font-bold px-5 py-1.5 rounded-bl-2xl rounded-tr-3xl shadow-md z-20">
-        Miễn phí giao hàng
+    <section
+      aria-label="Giới thiệu Bánh Canh Cá Lóc Miền Trung"
+      className="bg-[#F3EFE6] dark:bg-[#231917] rounded-3xl p-6 sm:p-8 lg:p-10 relative overflow-hidden shrink-0 border border-[#E5E1D8] dark:border-[#2D2321] my-4 transition-colors duration-300"
+    >
+      {/* Top-right delivery tag */}
+      <div className="inline-flex sm:absolute sm:top-0 sm:right-0 items-center gap-1.5 bg-[#D97706] text-white text-xs font-bold px-4 py-1.5 rounded-full sm:rounded-none sm:rounded-bl-2xl sm:rounded-tr-3xl mb-4 sm:mb-0 z-20">
+        <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Miễn phí giao hàng</span>
       </div>
 
-      <div className="relative z-10 max-w-2xl xl:max-w-3xl">
-        <span className="bg-white/90 dark:bg-[#1C1311]/90 backdrop-blur px-3 py-1.5 rounded-full text-xs font-bold text-[#D97706] mb-4 inline-block tracking-wide shadow-xs border border-transparent dark:border-[#2D2321] animate-pulse">
-          ĐẶC SẢN MIỀN TRUNG - ĐĂNG KÝ MỚI NHẬN QUÀ TO
-        </span>
-        <h1 className="text-3xl sm:text-5xl font-serif font-black text-[#2D241E] dark:text-[#FAF8F5] leading-tight mb-4">
-          Thưởng thức hương vị bánh canh cá lóc chuẩn vị Trung béo bùi đậm vị!
-        </h1>
-        <p className="text-sm sm:text-base text-[#3E2F26] dark:text-[#EAE3D2] mb-6 max-w-lg leading-relaxed">
-          Từng sợi bánh canh tinh bột gạo sạch mộc mạc và bột lọc dai dai hòa quyện vào nước dùng ngọt lịm ngọt mát hầm liên tục 8 tiếng từ xương cá lóc nguyên chất. Đậm vị nén nướng thơm cay đặc trưng!
-        </p>
-        <div className="flex flex-wrap gap-4 mb-6">
-          <button
-            onClick={onOrderNow}
-            className="bg-[#2D241E] dark:bg-[#FAF8F5] text-white dark:text-[#2D241E] px-6 py-3.5 rounded-xl font-bold hover:bg-[#3E2F26] dark:hover:bg-[#EAE3D2] transition-all duration-300 shadow-md transform hover:-translate-y-0.5"
-          >
-            Đặt món ngay giảm 20%
-          </button>
-          <a
-            href="#about-section"
-            className="bg-white/80 dark:bg-[#1C1311]/80 border border-[#E5E1D8] dark:border-[#2D2321] text-[#3E2F26] dark:text-[#EAE3D2] px-6 py-3.5 rounded-xl font-bold hover:bg-white dark:hover:bg-[#251A18] transition-all duration-300 text-center flex items-center justify-center hover:shadow-md"
-          >
-            Tìm hiểu bí quyết truyền nghề
-          </a>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center relative z-10">
+        {/* Left editorial copy */}
+        <div className="lg:col-span-7 space-y-5">
+          <div className="inline-flex items-center gap-2 bg-white dark:bg-[#1C1311] px-3.5 py-1.5 rounded-full text-xs font-bold text-[#B45309] dark:text-[#F59E0B] tracking-wide border border-[#E5E1D8] dark:border-[#332522]">
+            <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>ĐẶC SẢN MIỀN TRUNG - ĐĂNG KÝ MỚI NHẬN QUÀ TO</span>
+          </div>
+
+          <h1 className="text-3xl sm:text-4xl xl:text-5xl font-serif font-black text-[#2D241E] dark:text-[#FAF8F5] leading-[1.15] tracking-tight">
+            Thưởng thức hương vị bánh canh cá lóc chuẩn vị Trung béo bùi đậm vị!
+          </h1>
+
+          <p className="text-sm sm:text-base text-[#52453C] dark:text-[#D5C9BC] max-w-2xl leading-relaxed">
+            Từng sợi bánh canh tinh bột gạo sạch mộc mạc và bột lọc dai dai hòa quyện vào nước dùng ngọt lịm ngọt mát hầm liên tục 8 tiếng từ xương cá lóc nguyên chất. Đậm vị nén nướng thơm cay đặc trưng!
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onOrderNow}
+              className="inline-flex items-center gap-2 bg-[#2D241E] dark:bg-[#FAF8F5] text-white dark:text-[#2D241E] px-6 py-3.5 rounded-xl font-bold text-sm hover:bg-[#3E2F26] dark:hover:bg-[#EAE3D2] transition-colors cursor-pointer"
+            >
+              <span>Đặt món ngay giảm 20%</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <a
+              href="#about-section"
+              className="inline-flex items-center justify-center bg-white dark:bg-[#1C1311] border border-[#DDD5C8] dark:border-[#332522] text-[#2D241E] dark:text-[#FAF8F5] px-6 py-3.5 rounded-xl font-bold text-sm hover:border-[#D97706] hover:text-[#B45309] dark:hover:text-[#F59E0B] transition-colors"
+            >
+              Tìm hiểu bí quyết truyền nghề
+            </a>
+          </div>
+
+          {/* Grounded trust metrics */}
+          <div className="grid grid-cols-3 gap-3 pt-2 max-w-xl">
+            <div className="flex items-center gap-2.5 bg-white/85 dark:bg-[#1C1311]/90 px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321]">
+              <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                <UtensilsCrossed className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <strong className="block text-sm font-extrabold text-[#2D241E] dark:text-[#FAF8F5] leading-tight">20+</strong>
+                <span className="text-[11px] text-[#6B5E54] dark:text-[#B2A496] truncate block">Món ngon</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 bg-white/85 dark:bg-[#1C1311]/90 px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321]">
+              <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <strong className="block text-sm font-extrabold text-[#2D241E] dark:text-[#FAF8F5] leading-tight">5.000+</strong>
+                <span className="text-[11px] text-[#6B5E54] dark:text-[#B2A496] truncate block">Khách hàng</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 bg-white/85 dark:bg-[#1C1311]/90 px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321]">
+              <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Award className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <strong className="block text-sm font-extrabold text-[#2D241E] dark:text-[#FAF8F5] leading-tight">25 Năm</strong>
+                <span className="text-[11px] text-[#6B5E54] dark:text-[#B2A496] truncate block">Kinh nghiệm</span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Stats / Badge row */}
-        <div className="flex flex-wrap gap-4 sm:gap-6 text-sm">
-          <div className="flex items-center gap-1.5 bg-white/60 dark:bg-[#1C1311]/60 backdrop-blur px-3 py-2 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321]">
-            <span className="text-lg"></span>
-            <span className="text-[#3E2F26] dark:text-[#EAE3D2]"><strong className="text-[#D97706]">20+</strong> Món ngon</span>
-          </div>
-          <div className="flex items-center gap-1.5 bg-white/60 dark:bg-[#1C1311]/60 backdrop-blur px-3 py-2 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321]">
-            <span className="text-lg"></span>
-            <span className="text-[#3E2F26] dark:text-[#EAE3D2]"><strong className="text-[#D97706]">5.000+</strong> Khách hàng</span>
-          </div>
-          <div className="flex items-center gap-1.5 bg-white/60 dark:bg-[#1C1311]/60 backdrop-blur px-3 py-2 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321]">
-            <span className="text-lg"></span>
-            <span className="text-[#3E2F26] dark:text-[#EAE3D2]"><strong className="text-[#D97706]">25 Năm</strong> Kinh nghiệm</span>
+        {/* Right real photography showcase */}
+        <div className="lg:col-span-5">
+          <div className="relative rounded-2xl overflow-hidden border border-[#E5E1D8] dark:border-[#332522] bg-[#2D241E] aspect-[4/3] shadow-sm">
+            <img
+              src={HERO_DISH_IMAGE}
+              alt="Tô Bánh Canh Cá Lóc Đặc Biệt nóng hổi chuẩn vị miền Trung"
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1C1311]/85 via-[#1C1311]/20 to-transparent" />
+            <div className="absolute bottom-0 inset-x-0 p-5 text-white">
+              <span className="inline-block text-[10px] font-mono font-bold uppercase tracking-widest text-amber-300 mb-1">
+                Since 1998 • Nấu mới mỗi sáng
+              </span>
+              <p className="font-serif font-bold text-lg leading-snug">
+                Bánh Canh Cá Lóc Đặc Biệt
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-white/85">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                  Giao nóng ~25 phút
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                  Ăn tại bàn A01–VIP01
+                </span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Decorative circles - layered */}
-      <div className="absolute -right-20 -bottom-20 w-96 h-96 bg-[#E8E2D2] dark:bg-[#201513] rounded-full opacity-40 pointer-events-none"></div>
-      <div className="absolute -right-10 -bottom-10 w-72 h-72 bg-[#D97706]/10 rounded-full blur-2xl pointer-events-none"></div>
-      <div className="absolute -right-4 top-1/3 w-48 h-48 bg-[#D97706]/5 rounded-full blur-3xl pointer-events-none"></div>
-
-      {/* Decorative food images area - right side */}
-      <div className="hidden lg:flex absolute right-8 top-1/2 -translate-y-1/2 w-72 h-72 bg-gradient-to-br from-[#E8E2D2] dark:from-[#251A18] to-white dark:to-[#1C1311] rounded-2xl rotate-6 border-4 border-white dark:border-[#2D2321] shadow-xl hover:rotate-3 transition-transform duration-500 flex-col items-center justify-center text-center p-6 shrink-0">
-        {/* Floating food emojis */}
-        <div className="absolute -top-4 -right-4 text-4xl animate-pulse">🍜</div>
-        <div className="absolute -bottom-3 -left-3 text-3xl animate-pulse delay-75">🥟</div>
-        <div className="absolute top-8 -left-5 text-2xl animate-pulse delay-150">🫕</div>
-        <div className="absolute bottom-8 -right-4 text-2xl animate-pulse delay-100">🌶️</div>
-        <div className="absolute top-1/2 -translate-y-1/2 -left-4 text-xl animate-pulse delay-200">🥬</div>
-
-        <h4 className="font-serif font-bold text-lg text-[#2D241E] dark:text-[#FAF8F5] mb-2 font-sans">Bánh Canh Đặc Biệt</h4>
-        <p className="text-xs text-[#8B7E74] dark:text-[#B2A496] mb-3">Sợi bánh dai mướt, nước súp sánh óng ấm sả củ nén, thịt cá tươi phưng phức!</p>
-        <span className="text-[#D97706] text-sm font-extrabold tracking-widest uppercase">Since 1998</span>
       </div>
     </section>
   );

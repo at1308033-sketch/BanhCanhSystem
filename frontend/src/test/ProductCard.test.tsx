@@ -103,4 +103,14 @@ describe('ProductCard', () => {
       ])
     );
   });
+
+  it('opens an accessible dialog and shows inline validation error when required option is missing', () => {
+    const onAddToCart = vi.fn();
+    render(<ProductCard {...defaultProps} onAddToCart={onAddToCart} productOptions={mockOptions} />);
+    fireEvent.click(screen.getByText('Thêm'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Xác Nhận Thêm/));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Vui lòng chọn: Loại Sợi/);
+    expect(onAddToCart).not.toHaveBeenCalled();
+  });
 });

@@ -1,0 +1,111 @@
+- generic [ref=f1e3]:
+  - navigation [ref=f1e4]:
+    - generic [ref=f1e6]:
+      - generic [ref=f1e9] [cursor=pointer]:
+        - generic [ref=f1e10]: Bánh Canh Cá Lóc
+        - generic [ref=f1e11]: Miền Trung
+      - generic [ref=f1e12]:
+        - button "Trang Chủ" [ref=f1e13]
+        - button "Thực Đơn" [ref=f1e14]
+        - button "Về Chúng Tôi" [ref=f1e15]
+        - button "Theo Dõi Đơn Hàng" [ref=f1e16]
+      - generic [ref=f1e17]:
+        - button "Chuyển sang chế độ tối" [ref=f1e18]
+        - button "Mở giỏ hàng" [ref=f1e21]
+        - button "Đăng Nhập" [ref=f1e26]
+  - main [ref=f1e30]:
+    - generic [ref=f1e31]:
+      - generic [ref=f1e32]:
+        - generic [ref=f1e33]: Miễn phí giao hàng
+        - generic [ref=f1e34]:
+          - generic [ref=f1e35]: ĐẶC SẢN MIỀN TRUNG - ĐĂNG KÝ MỚI NHẬN QUÀ TO
+          - heading "Thưởng thức hương vị bánh canh cá lóc chuẩn vị Trung béo bùi đậm vị!" [level=1] [ref=f1e36]
+          - paragraph [ref=f1e37]: Từng sợi bánh canh tinh bột gạo sạch mộc mạc và bột lọc dai dai hòa quyện vào nước dùng ngọt lịm ngọt mát hầm liên tục 8 tiếng từ xương cá lóc nguyên chất. Đậm vị nén nướng thơm cay đặc trưng!
+          - generic [ref=f1e38]:
+            - button "Đặt món ngay giảm 20%" [ref=f1e39]
+            - link "Tìm hiểu bí quyết truyền nghề" [ref=f1e40] [cursor=pointer]:
+              - /url: "#about-section"
+          - generic [ref=f1e41]:
+            - generic [ref=f1e43]:
+              - strong [ref=f1e44]: 20+
+              - text: Món ngon
+            - generic [ref=f1e46]:
+              - strong [ref=f1e47]: 5.000+
+              - text: Khách hàng
+            - generic [ref=f1e49]:
+              - strong [ref=f1e50]: 25 Năm
+              - text: Kinh nghiệm
+        - generic [ref=f1e51]:
+          - generic [ref=f1e52]: 🍜
+          - generic [ref=f1e53]: 🥟
+          - generic [ref=f1e54]: 🫕
+          - generic [ref=f1e55]: 🌶️
+          - generic [ref=f1e56]: 🥬
+          - heading "Bánh Canh Đặc Biệt" [level=4] [ref=f1e57]
+          - paragraph [ref=f1e58]: Sợi bánh dai mướt, nước súp sánh óng ấm sả củ nén, thịt cá tươi phưng phức!
+          - generic [ref=f1e59]: Since 1998
+      - generic [ref=f1e60]:
+        - generic [ref=f1e62]:
+          - heading "Hương Vị Sánh Thơm" [level=4] [ref=f1e63]
+          - paragraph [ref=f1e64]: Sợi bánh xắt mỏng bùi ngậy quyện tóp mỡ sả ớt sừng.
+        - generic [ref=f1e66]:
+          - heading "Giao Hàng Thời Gian Thực" [level=4] [ref=f1e67]
+          - paragraph [ref=f1e68]: Hệ thống phân Shipper siêu tốc, húp nước lèo nóng rẫy.
+        - generic [ref=f1e70]:
+          - heading "Thanh Toán Điện Tử" [level=4] [ref=f1e71]
+          - paragraph [ref=f1e72]: Quét mã QR Momo, VNPay an toàn, bảo mật tuyệt đối.
+      - generic [ref=f1e74]:
+        - generic [ref=f1e75]:
+          - generic [ref=f1e76]: Nổi bật nhất hôm nay
+          - heading "Món Ngon Bán Chạy Nhất Quán" [level=3] [ref=f1e77]
+        - button "Xem tất cả 0 Món →" [ref=f1e78]
+      - generic [ref=f1e80]:
+        - generic [ref=f1e81]:
+          - text: Bánh canh cá lóc miền trung
+          - heading "Hành Trình Gửi Gắm Tình Quê Qua Từng Tô Bánh Canh Sóng Sánh" [level=2] [ref=f1e82]
+        - generic [ref=f1e84]:
+          - generic [ref=f1e85]:
+            - heading "Bảo tồn cốt cách hương vị truyền thống" [level=3] [ref=f1e86]
+            - paragraph [ref=f1e87]: Chúng tôi sinh ra từ miền di sản Trung bộ đầy nắng gió, nơi bàn tay của người mẹ gom từng hạt gạo sạch thơm lừng xay nhào nặn sợi, nấu bát canh nực nồng ấm áp xoa dịu cái se lạnh chiều mưa.
+            - paragraph [ref=f1e88]:
+              - text: Thương hiệu
+              - strong [ref=f1e89]: Bánh Canh Cá Lóc Miền Trung
+              - text: "mang trọn tâm huyết gìn giữ nguồn nguyên liệu tinh khôi: củ nén thanh nồng, ớt bột cay cay nồng đượm, sả sấy tơi, chả cua chính thống xứ Huế cùng dĩa tóp mỡ giòn rụm bùi béo."
+            - generic [ref=f1e90]: "\"Nhìn khói bốc lên nghi ngút, húp muỗng súp nóng rực vị củ nén nồng nàn cay rát đầu lưỡi... Ấy là lúc hương vị quê hương đánh thức giác quan.\""
+          - generic [ref=f1e91]:
+            - generic [ref=f1e92]:
+              - heading "Hương Vị Củ Nén Đặc Trưng" [level=4] [ref=f1e96]
+              - paragraph [ref=f1e97]: Sử dụng Củ Nén (Hành tăm) - loại củ gia vị độc quyền của mảnh đất miền Trung đầy nắng gió, phi thơm vàng ruộm khử tanh tuyệt hảo cho cá lóc đồng.
+            - generic [ref=f1e98]:
+              - heading "Cá Lóc Đồng Sạch Sẽ" [level=4] [ref=f1e103]
+              - paragraph [ref=f1e104]: Cá lóc được tuyển chọn kỹ lưỡng, lóc phi lê luộc gỡ xương tỉ mỉ. Phần xương và đầu cá dùng hầm nước cốt súp thanh ngọt đậm vị thơm quyến rũ.
+            - generic [ref=f1e105]:
+              - heading "Lựa Chọn Sợi Bánh Độc Bản" [level=4] [ref=f1e110]
+              - paragraph [ref=f1e111]: Khách hàng có thể linh hoạt chọn Sợi Bột Gạo mềm mại thanh tao hoặc Sợi Bột Lọc dai dai ngọt bùi tự nhiên được nhào nặn quết tay mới mỗi sáng.
+            - generic [ref=f1e112]:
+              - heading "Tự hào Thương hiệu Việt" [level=4] [ref=f1e116]
+              - paragraph [ref=f1e117]: Giữ trọn công thức nấu gia truyền từ năm 1998, kết hợp dịch vụ giao hàng thông minh, tiện ích thanh toán điện tử thời thượng.
+        - generic [ref=f1e118]:
+          - generic [ref=f1e119]:
+            - generic [ref=f1e120]: "1998"
+            - generic [ref=f1e121]: Năm thành lập
+          - generic [ref=f1e122]:
+            - generic [ref=f1e123]: 20+
+            - generic [ref=f1e124]: Món ăn đặc sắc
+          - generic [ref=f1e125]:
+            - generic [ref=f1e126]: 5.000+
+            - generic [ref=f1e127]: Khách hàng thân thiết
+          - generic [ref=f1e128]:
+            - generic [ref=f1e129]: 15+
+            - generic [ref=f1e130]: Nhân viên tận tâm
+  - contentinfo [ref=f1e131]:
+    - generic [ref=f1e132]:
+      - generic [ref=f1e133]:
+        - generic [ref=f1e134]: Bánh Canh Cá Lóc Miền Trung
+        - paragraph [ref=f1e135]: Đậm đà tình Trung Bộ, nước súp ngạt nào củ nén xoa dịu lòng muôn năm.
+        - paragraph [ref=f1e136]: © 1998 - 2026 • Since 1998. Built with React.js & Java Spring Boot.
+      - generic [ref=f1e137]:
+        - button "Trang Chủ" [ref=f1e138]
+        - button "Thực Đơn" [ref=f1e139]
+        - button "Về Chúng Tôi" [ref=f1e140]
+        - button "Theo Dõi Đơn Hàng" [ref=f1e141]
