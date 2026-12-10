@@ -89,6 +89,8 @@ export function DineInTablesPanel({
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedTableId, setSelectedTableId] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | DiningTable['status']>('all');
+  const [tableSearch, setTableSearch] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -183,24 +185,45 @@ export function DineInTablesPanel({
 
   const groupedTables = useMemo(() => {
     const groups = new Map<string, DiningTable[]>();
+    const q = tableSearch.trim().toLowerCase();
     for (const table of tables.filter((t) => t.isActive !== false)) {
+      if (statusFilter !== 'all' && table.status !== statusFilter) continue;
+      if (q) {
+        const hay = `${table.tableNumber} ${table.position || ''}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
       const area = table.position?.trim() || 'Khu vực chung';
       if (!groups.has(area)) groups.set(area, []);
       groups.get(area)!.push(table);
     }
     return Array.from(groups.entries());
-  }, [tables]);
+  }, [tables, statusFilter, tableSearch]);
 
   const counts = useMemo(() => {
     const active = tables.filter((t) => t.isActive !== false);
+    const totalSeats = active.reduce((s, t) => s + (t.capacity || 0), 0);
+    const occupiedSeats = active
+      .filter((t) => t.status === 'occupied')
+      .reduce((s, t) => s + (t.capacity || 0), 0);
     return {
       total: active.length,
       available: active.filter((t) => t.status === 'available').length,
       occupied: active.filter((t) => t.status === 'occupied').length,
       reserved: active.filter((t) => t.status === 'reserved').length,
       cleaning: active.filter((t) => t.status === 'cleaning').length,
+      totalSeats,
+      occupiedSeats,
     };
   }, [tables]);
+
+  const activeDineInTotal = useMemo(() => {
+    return tables
+      .filter((t) => t.isActive !== false && t.status === 'occupied')
+      .reduce((sum, t) => {
+        const ord = findActiveOrderForTable(t);
+        return sum + (ord?.totalAmount || 0);
+      }, 0);
+  }, [tables, findActiveOrderForTable]);
 
   const availableTransferTargets = useMemo(
     () =>
@@ -522,14 +545,14 @@ export function DineInTablesPanel({
 
   return (
     <div className="space-y-5">
-      {/* Header & Summary Bar */}
+      {/* Header & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-serif font-bold text-[#2D241E] flex items-center gap-2">
-            <UtensilsCrossed className="w-5 h-5 text-[#D97706]" />
+          <h3 className="text-lg font-serif font-bold text-[#2B170E] flex items-center gap-2">
+            <UtensilsCrossed className="w-5 h-5 text-[#9A5B13]" />
             Quản Lý Bán Tại Chỗ • Sơ Đồ Bàn
           </h3>
-          <p className="text-xs text-[#8B7E74]">
+          <p className="text-xs text-[#6B503B]">
             Chọn bàn để mở bàn, gọi thêm món, chuyển bàn hoặc thanh toán trả bàn trực tiếp.
           </p>
         </div>
@@ -541,7 +564,7 @@ export function DineInTablesPanel({
               onRefreshOrders?.();
             }}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF8F5] hover:bg-[#F3F0E9] text-[#2D241E] border border-[#E5E1D8] transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#FDF8EF] hover:bg-[#F3E7D3] text-[#2B170E] border border-[#D4BC96] transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -553,7 +576,7 @@ export function DineInTablesPanel({
               setTableForm({ tableNumber: '', capacity: 4, position: 'Khu A - Trong nhà' });
               setShowTableForm((prev) => !prev);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] shadow-xs transition-all cursor-pointer border border-[#E3B463]/35"
           >
             <Plus className="w-3.5 h-3.5" />
             Thêm bàn mới
@@ -561,27 +584,71 @@ export function DineInTablesPanel({
         </div>
       </div>
 
-      {/* KPI Summary Chips */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-[#FAF8F5] border border-[#E5E1D8] rounded-2xl p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#8B7E74]">Tổng số bàn</p>
-          <p className="text-xl font-black text-[#2D241E] mt-0.5">{counts.total}</p>
+      {/* Actionable Floor-Map Filter & Occupancy Bar (replaces static AI KPI boxes) */}
+      <div className="rounded-xl border border-[#D4BC96] bg-[#FDF8EF] px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        {/* Interactive Status Filter Chips */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc trạng thái bàn">
+          {[
+            { key: 'all' as const, label: 'Tất cả', count: counts.total, dot: 'bg-[#2B170E]' },
+            { key: 'available' as const, label: 'Bàn trống', count: counts.available, dot: 'bg-emerald-500' },
+            { key: 'occupied' as const, label: 'Đang phục vụ', count: counts.occupied, dot: 'bg-[#C88A2E]' },
+            { key: 'reserved' as const, label: 'Đã đặt trước', count: counts.reserved, dot: 'bg-sky-500' },
+            { key: 'cleaning' as const, label: 'Đang dọn', count: counts.cleaning, dot: 'bg-stone-500' },
+          ].map((item) => {
+            const active = statusFilter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setStatusFilter(item.key)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                  active
+                    ? 'bg-[#2B170E] text-[#FAF3E6] border-[#C88A2E]/60 shadow-xs'
+                    : 'bg-white text-[#4F3727] border-[#E2CFAF] hover:border-[#C88A2E]'
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${active ? 'bg-[#E3B463]' : item.dot}`} />
+                <span>{item.label}</span>
+                <span className={`font-mono text-[11px] px-1.5 py-0.2 rounded ${
+                  active ? 'bg-[#C88A2E]/25 text-[#E3B463]' : 'bg-[#F3E7D3] text-[#6B503B]'
+                }`}>
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Bàn trống</p>
-          <p className="text-xl font-black text-emerald-700 mt-0.5">{counts.available}</p>
-        </div>
-        <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#D97706]">Đang phục vụ</p>
-          <p className="text-xl font-black text-[#D97706] mt-0.5">{counts.occupied}</p>
-        </div>
-        <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Đã đặt trước</p>
-          <p className="text-xl font-black text-sky-700 mt-0.5">{counts.reserved}</p>
-        </div>
-        <div className="bg-stone-100 border border-stone-300 rounded-2xl p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-stone-600">Đang dọn</p>
-          <p className="text-xl font-black text-stone-700 mt-0.5">{counts.cleaning}</p>
+
+        {/* Live Occupancy Meter + Search */}
+        <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+          <div className="flex items-center gap-2.5 text-xs text-[#4F3727] bg-white border border-[#E2CFAF] rounded-lg px-3 py-1.5">
+            <span className="font-semibold text-[#6B503B]">Công suất:</span>
+            <span className="font-mono font-bold text-[#2B170E]">
+              {counts.occupied}/{counts.total} bàn
+            </span>
+            <div className="w-16 h-1.5 rounded-full bg-[#EFE3CE] overflow-hidden" aria-hidden="true">
+              <div
+                className="h-full bg-[#A82A1D] transition-all duration-300"
+                style={{ width: `${counts.total > 0 ? Math.round((counts.occupied / counts.total) * 100) : 0}%` }}
+              />
+            </div>
+            {activeDineInTotal > 0 && (
+              <>
+                <span className="text-[#D4BC96]">|</span>
+                <span className="font-semibold text-[#9A5B13]">
+                  Tạm tính: {activeDineInTotal.toLocaleString('vi-VN')} đ
+                </span>
+              </>
+            )}
+          </div>
+          <input
+            type="text"
+            value={tableSearch}
+            onChange={(e) => setTableSearch(e.target.value)}
+            placeholder="Tìm mã bàn (A01, VIP...)"
+            aria-label="Tìm mã bàn hoặc khu vực"
+            className="text-xs px-3 py-1.5 rounded-lg border border-[#D4BC96] bg-white text-[#2B170E] placeholder:text-[#9C8269] focus:outline-none focus:border-[#9A5B13] w-44"
+          />
         </div>
       </div>
 
@@ -661,21 +728,23 @@ export function DineInTablesPanel({
         {/* Floor Map */}
         <div className={selectedTable ? 'lg:col-span-7 space-y-5' : 'lg:col-span-12 space-y-5'}>
           {groupedTables.length === 0 ? (
-            <div className="bg-[#FAF8F5] border border-[#E5E1D8] rounded-2xl p-8 text-center text-xs text-[#8B7E74]">
-              Chưa có bàn nào trong sơ đồ. Bấm "Thêm bàn mới" để khởi tạo.
+            <div className="bg-[#FDF8EF] border border-[#D4BC96] rounded-xl p-8 text-center text-xs text-[#6B503B]">
+              {statusFilter !== 'all' || tableSearch.trim()
+                ? 'Không có bàn nào khớp bộ lọc hiện tại.'
+                : 'Chưa có bàn nào trong sơ đồ. Bấm "Thêm bàn mới" để khởi tạo.'}
             </div>
           ) : (
             groupedTables.map(([areaName, areaTables]) => (
               <div
                 key={areaName}
-                className="bg-[#FAF8F5] border border-[#E5E1D8] rounded-2xl p-4 space-y-3"
+                className="bg-[#FDF8EF] border border-[#D4BC96] rounded-xl p-4 space-y-3"
               >
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-[#2D241E]">
+                <div className="flex items-center justify-between pb-2 border-b border-[#E2CFAF]">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-[#2B170E]">
                     {areaName}
                   </h4>
-                  <span className="text-[10px] font-semibold text-[#8B7E74]">
-                    {areaTables.length} bàn
+                  <span className="text-[11px] font-semibold text-[#6B503B] font-mono">
+                    {areaTables.filter((t) => t.status === 'occupied').length}/{areaTables.length} đang dùng
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">

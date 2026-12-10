@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Order, Driver, OrderStatus, Product, MembershipTier, MembershipVoucher, UserMembership, DeliveryTrip, PaymentTransaction } from '../types';
 import { JAVA_BACKEND_FILES, MYSQL_DATABASE_SQL, FRONTEND_INTEGRATION_FILES } from '../data';
-import { FileCode, Check, Copy, AlertTriangle, Plus, Edit3, Trash2, X, FileText, RefreshCw } from 'lucide-react';
+import {
+  FileCode, Check, Copy, AlertTriangle, Plus, Edit3, Trash2, X, FileText, RefreshCw,
+  BarChart3, UtensilsCrossed, ClipboardList, Soup, FolderKanban, SlidersHorizontal,
+  Tag, Star, Receipt, Bike, MapPin, Users, Shield, Award, Truck, CreditCard, History,
+  ArrowRight, Clock, CheckCircle2, Search, Store, Wallet
+} from 'lucide-react';
 import { ApiService, ImageService } from '../services/api';
 import { Pagination } from './Pagination';
 import { usePagination } from '../hooks/usePagination';
@@ -1481,17 +1486,31 @@ export function AdminDashboard({
     }
   };
 
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [orderSearch, setOrderSearch] = useState('');
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return orders.filter(o => {
+      if (orderStatusFilter !== 'all' && o.status !== orderStatusFilter) return false;
+      if (q) {
+        const hay = `${o.id} ${o.customerName || ''} ${o.phone || ''} ${o.tableNumber || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [orders, orderStatusFilter, orderSearch]);
+
   const tabClass = (tab: string) =>
-    `px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${adminTab === tab
-      ? tab === 'stats' || tab === 'users' || tab === 'permissions'
-        ? 'bg-[#E74C3C] text-white shadow-xs'
-        : 'bg-[#E74C3C] dark:bg-[#E74C3C] text-white dark:text-white shadow-xs'
-      : 'text-[#3E2F26] dark:text-[#3E2F26] hover:bg-[#E5E1D8] dark:hover:bg-[#E8E0D8]'
+    `w-auto lg:w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 border ${
+      adminTab === tab
+        ? 'bg-[#2B170E] text-[#FAF3E6] border-[#C88A2E]/60 shadow-xs'
+        : 'text-[#4F3727] border-transparent hover:bg-[#EFE3CE] hover:text-[#2B170E]'
     }`;
 
   // Pagination — 7 rows per page for every data-management table.
   const historyOrders = useMemo(() => orders.filter(o => o.status === 'completed' || o.status === 'cancelled'), [orders]);
-  const ordersPagination = usePagination(orders, 7);
+  const ordersPagination = usePagination(filteredOrders, 7);
   const productsPagination = usePagination(products, 7);
   const categoriesPagination = usePagination(categories, 7);
   const toppingsPagination = usePagination(toppings, 7);
@@ -1509,63 +1528,238 @@ export function AdminDashboard({
   const paymentTransactionsPagination = usePagination(paymentTransactions, 7);
   const historyOrdersPagination = usePagination(historyOrders, 7);
 
+  const pendingOrPreparingOrders = useMemo(
+    () => orders.filter(o => o.status === 'pending' || o.status === 'preparing'),
+    [orders]
+  );
+
+  const completedOrdersList = useMemo(
+    () => orders.filter(o => o.status === 'completed'),
+    [orders]
+  );
+
+  const completedRevenue = useMemo(
+    () => completedOrdersList.reduce((sum, o) => sum + (o.totalAmount || 0), 0),
+    [completedOrdersList]
+  );
+
+  const avgOrderValue = useMemo(
+    () => (completedOrdersList.length > 0 ? Math.round(completedRevenue / completedOrdersList.length) : 0),
+    [completedOrdersList.length, completedRevenue]
+  );
+
+  const channelBreakdown = useMemo(() => {
+    const total = orders.length || 1;
+    const delivery = orders.filter(o => !o.orderType || o.orderType === 'delivery').length;
+    const dineIn = orders.filter(o => o.orderType === 'dine-in').length;
+    const pickup = orders.filter(o => o.orderType === 'pickup').length;
+    return [
+      { label: 'Giao hàng', count: delivery, pct: Math.round((delivery / total) * 100), bar: 'bg-[#A82A1D]' },
+      { label: 'Tại quán', count: dineIn, pct: Math.round((dineIn / total) * 100), bar: 'bg-[#C88A2E]' },
+      { label: 'Mang về', count: pickup, pct: Math.round((pickup / total) * 100), bar: 'bg-emerald-600' },
+    ];
+  }, [orders]);
+
+  const dishPerformance = useMemo(() => {
+    const qtyMap = new Map<string, { qty: number; revenue: number }>();
+    orders
+      .filter(o => o.status !== 'cancelled')
+      .forEach(o => {
+        (o.items || []).forEach(it => {
+          const prev = qtyMap.get(it.productName) || { qty: 0, revenue: 0 };
+          qtyMap.set(it.productName, {
+            qty: prev.qty + (it.quantity || 1),
+            revenue: prev.revenue + (it.subtotal || (it.price || 0) * (it.quantity || 1)),
+          });
+        });
+      });
+
+    const featured = products.filter(p => p.isBestSeller || qtyMap.has(p.name));
+    const list = (featured.length > 0 ? featured : products.slice(0, 6)).map(p => ({
+      product: p,
+      soldQty: qtyMap.get(p.name)?.qty || 0,
+      soldRevenue: qtyMap.get(p.name)?.revenue || 0,
+    }));
+    return list.sort((a, b) => b.soldQty - a.soldQty || Number(b.product.isBestSeller) - Number(a.product.isBestSeller));
+  }, [orders, products]);
+
+  const unavailableProducts = useMemo(
+    () => products.filter(p => p.isAvailable === false),
+    [products]
+  );
+
+  const navGroups: Array<{
+    title: string;
+    items: Array<{
+      id: typeof adminTab;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      badge?: number;
+      urgent?: boolean;
+      onClick?: () => void;
+    }>;
+  }> = [
+    {
+      title: 'Vận hành quán',
+      items: [
+        { id: 'stats', label: 'Thống Kê', icon: BarChart3 },
+        { id: 'tables', label: 'Bán Tại Chỗ', icon: UtensilsCrossed },
+        { id: 'orders', label: `Đơn Hàng (${orders.length})`, icon: ClipboardList, badge: pendingOrPreparingOrders.length || undefined, urgent: pendingOrPreparingOrders.length > 0 },
+        { id: 'invoices', label: 'Hóa Đơn', icon: Receipt },
+        { id: 'order-history', label: 'Lịch Sử ĐH', icon: History },
+      ],
+    },
+    {
+      title: 'Thực đơn & Ưu đãi',
+      items: [
+        { id: 'products', label: `Sản Phẩm (${products.length})`, icon: Soup },
+        { id: 'categories', label: 'Danh Mục', icon: FolderKanban },
+        { id: 'toppings', label: 'Lựa Chọn', icon: SlidersHorizontal },
+        { id: 'promotions', label: 'Khuyến Mãi', icon: Tag },
+        { id: 'reviews', label: 'Đánh Giá', icon: Star },
+      ],
+    },
+    {
+      title: 'Vận chuyển & Thanh toán',
+      items: [
+        { id: 'drivers', label: 'Shipper / Tài xế', icon: Bike },
+        { id: 'delivery-trips', label: 'Chuyến GH', icon: Truck },
+        { id: 'delivery-areas', label: 'Khu Vực GH', icon: MapPin },
+        { id: 'payment-transactions', label: 'GD Thanh Toán', icon: CreditCard },
+      ],
+    },
+    {
+      title: 'Khách hàng & Hệ thống',
+      items: [
+        { id: 'users', label: 'Người dùng', icon: Users, onClick: () => { handleRefreshUsers(); setAdminTab('users'); } },
+        ...(isAdminOrSuper ? [{ id: 'membership-tiers' as const, label: 'Hạng TV', icon: Award }] : []),
+        ...(isSuperAdmin ? [{ id: 'permissions' as const, label: 'Phân quyền & Vai trò', icon: Shield }] : []),
+      ],
+    },
+  ];
+
   return (
-    <div className="bg-white dark:bg-[#FFF8F0] rounded-3xl border border-[#E5E1D8] dark:border-[#E0D8D0] shadow-sm select-none text-[#3E2F26] dark:text-[#3E2F26] overflow-hidden">
-
-      {/* HEADER SECTION */}
-      <div className="bg-[#FAF8F5] dark:bg-[#FFFAF3] p-6 border-b border-[#E5E1D8] dark:border-[#E0D8D0] flex flex-wrap gap-4 items-center justify-between">
-        <div>
-          <span className="bg-[#E74C3C] text-white text-[10px] px-2.5 py-1 rounded-md uppercase font-black tracking-widest shadow-xs">
-            Hệ quản trị quán ăn
-          </span>
-          <h2 className="text-xl font-serif font-bold text-[#2D241E] dark:text-[#2D241E] mt-1.5 flex items-center gap-2">
-            ⚙️ Quản Lý Đơn Hàng & Tài Xế
-          </h2>
-          <p className="text-xs text-[#8B7E74] dark:text-[#8B7E74] mt-0.5">Xử lý món ăn, phân công shipper vận chuyển và tích hợp backend Java Spring Boot.</p>
-        </div>
-
-        {/* Outer Tabs Controls — Horizontal Scroll with Arrows */}
-        <div className="relative flex items-center gap-1 max-w-full">
-          <button onClick={() => { const el = document.getElementById('admin-tabs-scroll'); if (el) el.scrollBy({ left: -200, behavior: 'smooth' }); }} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full bg-[#E74C3C] text-white text-xs font-bold hover:bg-[#C0392B] transition shadow-sm">‹</button>
-          <div id="admin-tabs-scroll" ref={tabsRef} className="flex gap-1 overflow-x-auto scroll-smooth bg-[#F3F0E9] dark:bg-[#FFF0E0] p-1 rounded-xl border border-[#E5E1D8] dark:border-[#D0C8C0] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            <button onClick={() => setAdminTab('stats')} className={`shrink-0 ${tabClass('stats')}`}>📊 Thống Kê</button>
-            <button onClick={() => setAdminTab('tables')} className={`shrink-0 ${tabClass('tables')}`}>🍽️ Bán Tại Chỗ</button>
-            <button onClick={() => setAdminTab('orders')} className={`shrink-0 ${tabClass('orders')}`}>📋 Đơn Hàng ({orders.length})</button>
-            <button onClick={() => setAdminTab('products')} className={`shrink-0 ${tabClass('products')}`}>🍲 Sản Phẩm ({products.length})</button>
-            <button onClick={() => setAdminTab('categories')} className={`shrink-0 ${tabClass('categories')}`}>📂 Danh Mục</button>
-            <button onClick={() => setAdminTab('toppings')} className={`shrink-0 ${tabClass('toppings')}`}>🧂 Lựa Chọn</button>
-            <button onClick={() => setAdminTab('promotions')} className={`shrink-0 ${tabClass('promotions')}`}>🏷️ Khuyến Mãi</button>
-            <button onClick={() => setAdminTab('reviews')} className={`shrink-0 ${tabClass('reviews')}`}>⭐ Đánh Giá</button>
-            <button onClick={() => setAdminTab('invoices')} className={`shrink-0 ${tabClass('invoices')}`}>🧾 Hóa Đơn</button>
-            <button onClick={() => setAdminTab('drivers')} className={`shrink-0 ${tabClass('drivers')}`}>🛵 Shipper / Tài xế</button>
-            <button onClick={() => setAdminTab('delivery-areas')} className={`shrink-0 ${tabClass('delivery-areas')}`}>🗺️ Khu Vực GH</button>
-            <button onClick={() => { handleRefreshUsers(); setAdminTab('users'); }} className={`shrink-0 ${tabClass('users')}`}>👥 Người dùng</button>
-            {isSuperAdmin && <button onClick={() => setAdminTab('permissions')} className={`shrink-0 ${tabClass('permissions')}`}>🔐 Phân quyền & Vai trò</button>}
-            {isAdminOrSuper && <button onClick={() => setAdminTab('membership-tiers')} className={`shrink-0 ${tabClass('membership-tiers')}`}>🏅 Hạng TV</button>}
-            <button onClick={() => setAdminTab('delivery-trips')} className={`shrink-0 ${tabClass('delivery-trips')}`}>🚚 Chuyến GH</button>
-            <button onClick={() => setAdminTab('payment-transactions')} className={`shrink-0 ${tabClass('payment-transactions')}`}>💳 GD Thanh Toán</button>
-            <button onClick={() => setAdminTab('order-history')} className={`shrink-0 ${tabClass('order-history')}`}>📜 Lịch Sử ĐH</button>
+    <div className="bg-[#FDF8EF] rounded-2xl border border-[#D4BC96] shadow-md select-none text-[#3B2518] overflow-hidden">
+      <div className="flex flex-col lg:flex-row min-h-[72vh]">
+        {/* LEFT NAVIGATION RAIL (Desktop Sidebar / Mobile Horizontal Bar) */}
+        <aside className="lg:w-60 xl:w-64 shrink-0 bg-[#F4E9D6] border-b lg:border-b-0 lg:border-r border-[#D4BC96] p-3 lg:p-4">
+          <div className="hidden lg:block pb-3 mb-3 border-b border-[#D4BC96]/80">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A5B13]">
+              Bảng Điều Hành
+            </p>
+            <h2 className="font-serif text-base font-bold text-[#2B170E] mt-0.5">
+              Quản Lý Quán Ăn
+            </h2>
           </div>
-          <button onClick={() => { const el = document.getElementById('admin-tabs-scroll'); if (el) el.scrollBy({ left: 200, behavior: 'smooth' }); }} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full bg-[#E74C3C] text-white text-xs font-bold hover:bg-[#C0392B] transition shadow-sm">›</button>
-        </div>
-      </div>
 
-      <div className="p-6">
+          <nav
+            ref={tabsRef}
+            aria-label="Điều hướng quản trị"
+            className="flex lg:flex-col gap-1 lg:gap-4 overflow-x-auto lg:overflow-x-visible pb-1 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+          >
+            {navGroups.map((group) => (
+              <div key={group.title} className="flex lg:flex-col gap-1 shrink-0 lg:shrink">
+                <p className="hidden lg:block px-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8A6D53] mb-1">
+                  {group.title}
+                </p>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = adminTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => (item.onClick ? item.onClick() : setAdminTab(item.id))}
+                      className={tabClass(item.id)}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                        <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#E3B463]' : 'text-[#8A6D53]'}`} />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                          item.urgent
+                            ? 'bg-[#A82A1D] text-[#FAF3E6]'
+                            : active
+                              ? 'bg-[#C88A2E]/25 text-[#E3B463]'
+                              : 'bg-[#E2CFAF] text-[#4F3727]'
+                        }`}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        {/* MAIN WORKSPACE CONTENT */}
+        <div className="flex-1 min-w-0 p-4 sm:p-6 bg-white/75">
 
         {/* TAB 1: LIVE ORDER PROCESSOR */}
         {adminTab === 'orders' && (
-          <div className="space-y-6">
-            <div className="flex justify-between items-center border-b border-[#F3F0E9] dark:border-[#E0D8D0] pb-3">
-              <h3 className="font-serif text-lg font-bold text-[#2D241E] dark:text-[#2D241E]">Theo Dõi Đơn Hàng Gần Đây</h3>
-              <span className="text-xs text-[#8B7E74] dark:text-[#8B7E74]">Trực quan hóa chuyển giao hành động</span>
+          <div className="space-y-5">
+            <div className="flex flex-wrap justify-between items-center gap-3 border-b border-[#E2CFAF] pb-3">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#2B170E]">Theo Dõi Đơn Hàng Gần Đây</h3>
+                <p className="text-xs text-[#6B503B]">Tiếp nhận, xác nhận bếp nấu, điều phối giao hàng và kiểm soát thanh toán</p>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#8A6D53] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={orderSearch}
+                  onChange={e => setOrderSearch(e.target.value)}
+                  placeholder="Tìm mã đơn, tên khách, SĐT..."
+                  aria-label="Tìm kiếm đơn hàng"
+                  className="text-xs pl-8 pr-3 py-1.5 rounded-lg border border-[#D4BC96] bg-[#FDF8EF] text-[#2B170E] placeholder:text-[#9C8269] focus:outline-none focus:border-[#9A5B13] w-60"
+                />
+              </div>
             </div>
 
-            {orders.length === 0 ? (
-              <p className="text-center py-12 text-xs text-[#8B7E74] dark:text-[#8B7E74] italic">Chưa có đơn hàng nào tồn tại.</p>
+            {/* Status Filter Pills (no <select> combobox) */}
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc trạng thái đơn hàng">
+              {[
+                { key: 'all' as const, label: 'Tất cả', count: orders.length },
+                { key: 'pending' as const, label: 'Chờ xác nhận', count: orders.filter(o => o.status === 'pending').length },
+                { key: 'preparing' as const, label: 'Đang chế biến', count: orders.filter(o => o.status === 'preparing').length },
+                { key: 'shipping' as const, label: 'Đang giao', count: orders.filter(o => o.status === 'shipping').length },
+                { key: 'completed' as const, label: 'Hoàn thành', count: orders.filter(o => o.status === 'completed').length },
+                { key: 'cancelled' as const, label: 'Đã hủy', count: orders.filter(o => o.status === 'cancelled').length },
+              ].map(f => {
+                const active = orderStatusFilter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setOrderStatusFilter(f.key)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#2B170E] text-[#FAF3E6] border-[#C88A2E]/60'
+                        : 'bg-[#FDF8EF] text-[#4F3727] border-[#E2CFAF] hover:border-[#C88A2E]'
+                    }`}
+                  >
+                    <span>{f.label}</span>
+                    <span className={`font-mono text-[10px] px-1.5 rounded ${
+                      active ? 'bg-[#C88A2E]/25 text-[#E3B463]' : 'bg-[#EFE3CE] text-[#6B503B]'
+                    }`}>
+                      {f.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <p className="text-center py-12 text-xs text-[#6B503B] italic bg-[#FDF8EF] rounded-xl border border-[#E2CFAF]">
+                {orders.length === 0 ? 'Chưa có đơn hàng nào tồn tại.' : 'Không có đơn hàng nào khớp bộ lọc hiện tại.'}
+              </p>
             ) : (
-              <div className="overflow-x-auto border border-[#E5E1D8] dark:border-[#E0D8D0] rounded-2xl bg-[#FAF8F5] dark:bg-[#FFF5EB]">
-                <table className="w-full text-left text-xs text-[#3E2F26] dark:text-[#3E2F26]">
-                  <thead className="bg-[#F3F0E9] dark:bg-[#FFF0E0] uppercase font-bold text-[#2D241E] dark:text-[#2D241E] border-b border-[#E5E1D8] dark:border-[#E0D8D0]">
+              <div className="overflow-x-auto border border-[#D4BC96] rounded-xl bg-[#FDF8EF]">
+                <table className="w-full text-left text-xs text-[#3B2518]">
+                  <thead className="bg-[#F3E7D3] uppercase font-bold text-[#2B170E] border-b border-[#D4BC96]">
                     <tr>
                       <th className="p-3.5">Mã Đơn</th>
                       <th className="p-3.5">Khách Hàng</th>
@@ -1576,15 +1770,15 @@ export function AdminDashboard({
                       <th className="p-3.5 text-center">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E5E1D8] dark:divide-[#E0D8D0] bg-white dark:bg-[#FFF8F0]">
+                  <tbody className="divide-y divide-[#E2CFAF] bg-white">
                     {ordersPagination.paged.map((order) => (
-                      <tr key={order.id} className="hover:bg-[#FAF8F5]/80 dark:hover:bg-[#E5DDD5]/50 transition-colors">
-                        <td className="p-3.5 font-mono font-black text-[#2D241E] dark:text-[#2D241E]">{order.id}</td>
+                      <tr key={order.id} className="hover:bg-[#FDF8EF] transition-colors">
+                        <td className="p-3.5 font-mono font-black text-[#2B170E]">{order.id}</td>
                         <td className="p-3.5">
-                          <p className="font-bold text-[#2D241E] dark:text-[#2D241E]">{order.customerName}</p>
-                          <p className="text-[10px] text-[#8B7E74] dark:text-[#8B7E74]">{order.phone}</p>
+                          <p className="font-bold text-[#2B170E]">{order.customerName}</p>
+                          <p className="text-[10px] text-[#6B503B]">{order.phone}</p>
                         </td>
-                        <td className="p-3.5 text-right font-extrabold text-[#E74C3C] dark:text-red-400 whitespace-nowrap">
+                        <td className="p-3.5 text-right font-extrabold text-[#A82A1D] whitespace-nowrap">
                           {order.totalAmount.toLocaleString('vi-VN')} đ
                         </td>
                         <td className="p-3.5">
@@ -1596,22 +1790,22 @@ export function AdminDashboard({
                           </span>
                         </td>
                         <td className="p-3.5 text-[10px]">
-                          <span className={`font-bold ${order.paymentStatus === 'paid' ? 'text-emerald-600' : 'text-red-600'}`}>
-                            {order.paymentStatus === 'paid' ? '✅ Đã TT' : '⏳ Chưa TT'}
+                          <span className={`font-bold ${order.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-[#A82A1D]'}`}>
+                            {order.paymentStatus === 'paid' ? 'Đã TT' : 'Chưa TT'}
                           </span>
-                          <span className="block text-[9px] text-[#8B7E74] mt-0.5">
-                            {order.paymentMethod === 'momo' ? '🎀 MoMo' :
-                              order.paymentMethod === 'cod' ? '💵 Tiền mặt (COD)' :
+                          <span className="block text-[9px] text-[#6B503B] mt-0.5">
+                            {order.paymentMethod === 'momo' ? 'MoMo' :
+                              order.paymentMethod === 'cod' ? 'Tiền mặt (COD)' :
                                 order.paymentMethod || '-'}
                           </span>
                         </td>
                         <td className="p-3.5">
                           {order.status === 'cancelled' || order.status === 'completed' ? (
-                            <span className="text-[10px] text-[#8B7E74] dark:text-[#8B7E74]">-</span>
+                            <span className="text-[10px] text-[#6B503B]">-</span>
                           ) : order.driverId ? (
-                            <p className="text-[9px] text-[#E74C3C] dark:text-red-400 font-bold">
-                              🏍️ {drivers.find(d => String(d.id) === String(order.driverId))?.name || `Tài xế #${order.driverId}`}
-                              <span className="block text-[8px] text-[#8B7E74] font-normal mt-0.5">Đã phân công tự động</span>
+                            <p className="text-[10px] text-[#9A5B13] font-bold">
+                              {drivers.find(d => String(d.id) === String(order.driverId))?.name || `Tài xế #${order.driverId}`}
+                              <span className="block text-[9px] text-[#6B503B] font-normal mt-0.5">Đã phân công tự động</span>
                             </p>
                           ) : (
                             <span className="text-[10px] text-[#8B7E74] italic">⏳ Chờ phân công tự động</span>
@@ -2998,69 +3192,348 @@ export function AdminDashboard({
           </div>
         )}
 
-        {/* TAB: STATISTICS */}
+        {/* TAB: STATISTICS — Sổ Kinh Doanh & Bảng Điều Hành Thực Tế */}
         {adminTab === 'stats' && (
           <div className="space-y-6">
-            <h3 className="font-serif text-lg font-bold text-[#2D241E] dark:text-[#2D241E]">📊 Thống Kê Kinh Doanh</h3>
-            <p className="text-xs text-[#8B7E74] dark:text-[#8B7E74]">Tổng quan tình hình bán hàng</p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { label: 'Tổng Đơn Hàng', value: orders.length, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/40' },
-                { label: 'Đã Hoàn Thành', value: orders.filter(o => o.status === 'completed').length, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40' },
-                { label: 'Đang Xử Lý', value: orders.filter(o => o.status === 'pending' || o.status === 'preparing').length, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900/40' },
-                { label: 'Đã Hủy', value: orders.filter(o => o.status === 'cancelled').length, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900/40' },
-              ].map((s, i) => (
-                <div key={i} className={`p-5 rounded-2xl border ${s.bg}`}>
-                  <p className="text-[10px] font-bold text-[#8B7E74] dark:text-[#8B7E74] uppercase">{s.label}</p>
-                  <p className={`text-3xl font-black mt-1 ${s.color}`}>{s.value}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-[#FAF8F5] dark:bg-[#FFFAF3] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#E0D8D0]">
-                <h4 className="font-bold text-sm text-[#2D241E] dark:text-[#2D241E] mb-3">💰 Doanh Thu</h4>
-                <p className="text-2xl font-black text-[#E74C3C]">
-                  {orders.filter(o => o.status === 'completed').reduce((sum, o) => sum + o.totalAmount, 0).toLocaleString('vi-VN')}đ
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2CFAF] pb-3">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#2B170E] flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-[#9A5B13]" />
+                  Thống Kê Kinh Doanh &amp; Điều Hành
+                </h3>
+                <p className="text-xs text-[#6B503B] mt-0.5">
+                  Tổng hợp thực thu, tình trạng đơn cần xử lý, kênh bán hàng và hiệu suất món ăn
                 </p>
-                <p className="text-[10px] text-[#8B7E74] mt-1">Tổng doanh thu từ các đơn hoàn thành</p>
               </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('tables')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FDF8EF] hover:bg-[#F3E7D3] text-[#2B170E] border border-[#D4BC96] cursor-pointer transition-colors"
+                >
+                  <UtensilsCrossed className="w-3.5 h-3.5 text-[#9A5B13]" />
+                  Mở sơ đồ bàn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('orders')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] border border-[#E3B463]/35 cursor-pointer transition-colors"
+                >
+                  <ClipboardList className="w-3.5 h-3.5" />
+                  Xử lý đơn hàng
+                </button>
+              </div>
+            </div>
 
-              <div className="bg-[#FAF8F5] dark:bg-[#FFFAF3] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#E0D8D0]">
-                <h4 className="font-bold text-sm text-[#2D241E] dark:text-[#2D241E] mb-3">🛵 Tài Xế</h4>
-                <div className="flex gap-4">
-                  <div>
-                    <p className="text-2xl font-black text-emerald-500">{drivers.filter(d => d.status === 'available').length}</p>
-                    <p className="text-[10px] text-[#8B7E74]">Rảnh</p>
+            {/* UNIFIED DARK-WOOD FINANCIAL & ORDER LEDGER STRIP (replaces static pastel AI stat boxes) */}
+            <div className="surface-wood-dark rounded-xl border-2 border-[#C88A2E]/45 text-[#FAF3E6] p-5 shadow-md">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#C88A2E]/25">
+                {/* 1. Realized Revenue */}
+                <div className="pb-4 sm:pb-0 sm:pr-5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B463] flex items-center gap-1.5">
+                    <Wallet className="w-3.5 h-3.5" /> Doanh thu thực thu
+                  </p>
+                  <p className="font-serif text-2xl sm:text-3xl font-black text-[#FAF3E6] mt-1.5">
+                    {completedRevenue.toLocaleString('vi-VN')}đ
+                  </p>
+                  <p className="text-[11px] text-[#DFCBB2]/85 mt-1">
+                    Trung bình {avgOrderValue.toLocaleString('vi-VN')} đ / đơn hoàn thành
+                  </p>
+                </div>
+
+                {/* 2. Order Ledger & Completion Ratio */}
+                <div className="py-4 sm:py-0 sm:px-5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B463]">
+                    Tổng sổ đơn hàng
+                  </p>
+                  <div className="flex items-baseline gap-2.5 mt-1.5">
+                    <span className="font-serif text-2xl sm:text-3xl font-black text-[#FAF3E6]">
+                      {orders.length}
+                    </span>
+                    <span className="text-[11px] text-[#DFCBB2]/80">đơn ghi nhận</span>
                   </div>
-                  <div>
-                    <p className="text-2xl font-black text-red-500">{drivers.filter(d => d.status === 'busy').length}</p>
-                    <p className="text-[10px] text-[#8B7E74]">Bận</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] mt-1.5">
+                    <span className="text-emerald-300 font-semibold">
+                      Hoàn thành: <strong className="font-mono">{completedOrdersList.length}</strong>
+                    </span>
+                    <span className="text-amber-300 font-semibold">
+                      Đang xử lý: <strong className="font-mono">{pendingOrPreparingOrders.length}</strong>
+                    </span>
+                    <span className="text-red-300 font-semibold">
+                      Hủy: <strong className="font-mono">{orders.filter(o => o.status === 'cancelled').length}</strong>
+                    </span>
                   </div>
-                  <div>
-                    <p className="text-2xl font-black text-[#8B7E74]">{drivers.filter(d => d.status === 'offline').length}</p>
-                    <p className="text-[10px] text-[#8B7E74]">Offline</p>
+                </div>
+
+                {/* 3. Channel Mix */}
+                <div className="py-4 sm:py-0 sm:px-5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B463] flex items-center gap-1.5">
+                    <Store className="w-3.5 h-3.5" /> Cơ cấu kênh bán
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {channelBreakdown.map(ch => (
+                      <div key={ch.label} className="flex items-center gap-2 text-[11px]">
+                        <span className="w-16 text-[#DFCBB2] shrink-0">{ch.label}</span>
+                        <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                          <div className={`h-full ${ch.bar}`} style={{ width: `${ch.pct}%` }} />
+                        </div>
+                        <span className="font-mono text-[#FAF3E6] font-bold w-6 text-right">{ch.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 4. Payment Methods Breakdown */}
+                <div className="pt-4 sm:pt-0 sm:pl-5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B463] flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5" /> Thu theo phương thức
+                  </p>
+                  <div className="mt-2 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#DFCBB2]">Tiền mặt (COD)</span>
+                      <span className="font-mono font-bold text-[#FAF3E6]">
+                        {completedOrdersList.filter(o => o.paymentMethod !== 'momo').reduce((s, o) => s + o.totalAmount, 0).toLocaleString('vi-VN')} đ
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#DFCBB2]">Ví điện tử MoMo</span>
+                      <span className="font-mono font-bold text-[#E3B463]">
+                        {completedOrdersList.filter(o => o.paymentMethod === 'momo').reduce((s, o) => s + o.totalAmount, 0).toLocaleString('vi-VN')} đ
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-1 border-t border-[#C88A2E]/20">
+                      <span className="text-[#DFCBB2]/80">Đang chờ thu</span>
+                      <span className="font-mono font-bold text-amber-300">
+                        {orders.filter(o => o.status !== 'cancelled' && o.paymentStatus !== 'paid').reduce((s, o) => s + o.totalAmount, 0).toLocaleString('vi-VN')} đ
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-[#FAF8F5] dark:bg-[#FFFAF3] p-5 rounded-2xl border border-[#E5E1D8] dark:border-[#E0D8D0]">
-              <h4 className="font-bold text-sm text-[#2D241E] dark:text-[#2D241E] mb-3">🔥 Sản Phẩm Bán Chạy</h4>
-              <div className="space-y-2">
-                {products.filter(p => p.isBestSeller).map((p, i) => (
-                  <div key={p.id} className="flex items-center justify-between bg-white dark:bg-[#FFF8F0] p-3 rounded-xl border border-[#E5E1D8] dark:border-[#E0D8D0]">
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-black text-[#E74C3C]">#{i + 1}</span>
-                      <span className="text-xs font-bold text-[#2D241E] dark:text-[#2D241E]">{p.name}</span>
-                    </div>
-                    <span className="text-xs font-bold text-[#E74C3C]">{p.price.toLocaleString('vi-VN')}đ</span>
+            {/* ACTIONABLE 12-COLUMN OPERATIONS GRID */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* LEFT (7 cols): Live Action Queue + Top Dishes Performance */}
+              <div className="lg:col-span-7 space-y-5">
+                {/* Live Orders Requiring Immediate Action */}
+                <div className="rounded-xl border border-[#D4BC96] bg-[#FDF8EF] overflow-hidden">
+                  <div className="px-4 py-3 bg-[#F3E7D3] border-b border-[#D4BC96] flex items-center justify-between">
+                    <h4 className="font-serif font-bold text-sm text-[#2B170E] flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#A82A1D]" />
+                      Đơn Cần Bếp &amp; Thu Ngân Xử Lý Ngay
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setAdminTab('orders')}
+                      className="text-[11px] font-bold text-[#9A5B13] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      Xem tất cả <ArrowRight className="w-3 h-3" />
+                    </button>
                   </div>
-                ))}
-                {products.filter(p => p.isBestSeller).length === 0 && (
-                  <p className="text-xs text-[#8B7E74] italic text-center py-4">Chưa có sản phẩm bán chạy nào</p>
-                )}
+                  <div className="p-4">
+                    {pendingOrPreparingOrders.length === 0 ? (
+                      <div className="flex items-center gap-3 p-3.5 rounded-lg bg-white border border-[#E2CFAF] text-xs text-[#4F3727]">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <span>Bếp đang thông thoáng — hiện không có đơn hàng tồn đọng cần xác nhận.</span>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#E2CFAF] bg-white rounded-lg border border-[#E2CFAF]">
+                        {pendingOrPreparingOrders.slice(0, 5).map(order => (
+                          <div key={order.id} className="p-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-xs font-black text-[#2B170E]">#{order.id}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${getOrderStatusBadge(order.status)}`}>
+                                  {order.status === 'pending' ? 'Chờ xác nhận' : 'Đang chế biến'}
+                                </span>
+                                {order.orderType === 'dine-in' && order.tableNumber && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#F3E7D3] text-[#9A5B13]">
+                                    Bàn {order.tableNumber}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs font-semibold text-[#4F3727] mt-0.5 truncate">
+                                {order.customerName} {order.phone ? `· ${order.phone}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className="text-xs font-extrabold text-[#A82A1D]">
+                                {order.totalAmount.toLocaleString('vi-VN')}đ
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setAdminTab('orders')}
+                                className="px-2.5 py-1 rounded-md bg-[#2B170E] hover:bg-[#3E2418] text-[#FAF3E6] text-[11px] font-bold cursor-pointer transition-colors"
+                              >
+                                Xử lý
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Top Selling Dishes & Menu Performance */}
+                <div className="rounded-xl border border-[#D4BC96] bg-[#FDF8EF] overflow-hidden">
+                  <div className="px-4 py-3 bg-[#F3E7D3] border-b border-[#D4BC96] flex items-center justify-between">
+                    <h4 className="font-serif font-bold text-sm text-[#2B170E] flex items-center gap-2">
+                      <Soup className="w-4 h-4 text-[#9A5B13]" />
+                      Món Bán Chạy &amp; Hiệu Suất Thực Đơn
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setAdminTab('products')}
+                      className="text-[11px] font-bold text-[#9A5B13] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      Quản lý thực đơn <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="p-4">
+                    {dishPerformance.length === 0 ? (
+                      <p className="text-xs text-[#6B503B] italic text-center py-4">Chưa có dữ liệu món ăn.</p>
+                    ) : (
+                      <div className="divide-y divide-[#E2CFAF] bg-white rounded-lg border border-[#E2CFAF]">
+                        {dishPerformance.slice(0, 6).map(({ product, soldQty, soldRevenue }, idx) => (
+                          <div key={product.id} className="p-3 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className={`w-6 h-6 rounded-md font-mono text-xs font-black flex items-center justify-center shrink-0 ${
+                                idx === 0
+                                  ? 'bg-[#A82A1D] text-[#FAF3E6]'
+                                  : 'bg-[#F3E7D3] text-[#4F3727]'
+                              }`}>
+                                {idx + 1}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#2B170E] truncate">{product.name}</p>
+                                <p className="text-[10px] text-[#6B503B]">
+                                  {soldQty > 0 ? `Đã bán ${soldQty} phần · ${soldRevenue.toLocaleString('vi-VN')}đ` : 'Món nổi bật trong thực đơn'}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="text-xs font-extrabold text-[#9A5B13] block">
+                                {product.price.toLocaleString('vi-VN')}đ
+                              </span>
+                              <span className={`text-[10px] font-bold ${product.isAvailable === false ? 'text-red-600' : 'text-emerald-700'}`}>
+                                {product.isAvailable === false ? 'Tạm hết' : 'Đang bán'}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* RIGHT (5 cols): Live Delivery Fleet Board + Inventory Alerts */}
+              <div className="lg:col-span-5 space-y-5">
+                {/* Live Fleet Board */}
+                <div className="rounded-xl border border-[#D4BC96] bg-[#FDF8EF] overflow-hidden">
+                  <div className="px-4 py-3 bg-[#F3E7D3] border-b border-[#D4BC96] flex items-center justify-between">
+                    <h4 className="font-serif font-bold text-sm text-[#2B170E] flex items-center gap-2">
+                      <Bike className="w-4 h-4 text-[#9A5B13]" />
+                      Đội Ngũ Tài Xế Trực Tiếp
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setAdminTab('drivers')}
+                      className="text-[11px] font-bold text-[#9A5B13] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      Điều phối <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    {/* Compact inline availability ledger */}
+                    <div className="grid grid-cols-3 divide-x divide-[#E2CFAF] bg-white rounded-lg border border-[#E2CFAF] py-2.5 text-center">
+                      <div>
+                        <p className="text-base font-black font-mono text-emerald-700">
+                          {drivers.filter(d => d.status === 'available').length}
+                        </p>
+                        <p className="text-[10px] font-bold text-[#6B503B]">Rảnh</p>
+                      </div>
+                      <div>
+                        <p className="text-base font-black font-mono text-[#A82A1D]">
+                          {drivers.filter(d => d.status === 'busy').length}
+                        </p>
+                        <p className="text-[10px] font-bold text-[#6B503B]">Bận</p>
+                      </div>
+                      <div>
+                        <p className="text-base font-black font-mono text-[#6B503B]">
+                          {drivers.filter(d => d.status === 'offline').length}
+                        </p>
+                        <p className="text-[10px] font-bold text-[#6B503B]">Offline</p>
+                      </div>
+                    </div>
+
+                    {/* Driver live roster */}
+                    {drivers.length === 0 ? (
+                      <p className="text-xs text-[#6B503B] italic text-center py-3">Chưa có tài xế đăng ký.</p>
+                    ) : (
+                      <div className="divide-y divide-[#E2CFAF] bg-white rounded-lg border border-[#E2CFAF]">
+                        {drivers.slice(0, 5).map(d => (
+                          <div key={d.id} className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-bold text-[#2B170E] truncate">{d.name}</p>
+                              <p className="text-[10px] text-[#6B503B] truncate">{d.vehicle || 'Xe máy'} · {d.phone}</p>
+                            </div>
+                            <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                              d.status === 'available'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : d.status === 'busy'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                  : 'bg-stone-100 text-stone-600 border-stone-200'
+                            }`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${
+                                d.status === 'available' ? 'bg-emerald-500' : d.status === 'busy' ? 'bg-amber-500' : 'bg-stone-400'
+                              }`} />
+                              {d.status === 'available' ? 'Sẵn sàng' : d.status === 'busy' ? 'Đang giao' : 'Nghỉ'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Menu Stock & Kitchen Alerts */}
+                <div className="rounded-xl border border-[#D4BC96] bg-[#FDF8EF] overflow-hidden">
+                  <div className="px-4 py-3 bg-[#F3E7D3] border-b border-[#D4BC96] flex items-center justify-between">
+                    <h4 className="font-serif font-bold text-sm text-[#2B170E] flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-[#A82A1D]" />
+                      Tình Trạng Kho Món
+                    </h4>
+                    <span className="font-mono text-[11px] font-bold text-[#6B503B]">
+                      {products.length - unavailableProducts.length}/{products.length} món mở bán
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    {unavailableProducts.length === 0 ? (
+                      <div className="flex items-center gap-2.5 p-3 rounded-lg bg-white border border-[#E2CFAF] text-xs text-[#4F3727]">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>Tất cả món trong thực đơn hiện đang sẵn sàng phục vụ.</span>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {unavailableProducts.map(p => (
+                          <div key={p.id} className="px-3 py-2 rounded-lg bg-white border border-red-200 flex items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-[#2B170E] truncate">{p.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setAdminTab('products')}
+                              className="text-[11px] font-bold text-[#A82A1D] hover:underline shrink-0 cursor-pointer"
+                            >
+                              Mở bán lại
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -4118,6 +4591,7 @@ export function AdminDashboard({
           />
         )}
 
+        </div>
       </div>
       {/* Confirmation Dialog for Order Cancellation */}
       {orderIdToCancel !== null && (

@@ -1264,44 +1264,54 @@ export default function App() {
 
   if (user && (user.role === 'admin' || user.role === 'super_admin')) {
     return (
-      <div className="min-h-screen bg-[#FFF8F0] text-[#3E2F26] transition-colors duration-300 font-sans flex flex-col antialiased">
+      <MotionConfig reducedMotion="user">
+      <div className="min-h-screen surface-parchment text-[#3B2518] transition-colors duration-300 font-sans flex flex-col antialiased">
         
-        {/* STANDALONE ADMIN HEADER */}
-        <header className="bg-[#FFFAF3] border-b border-[#E5E1D8] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm select-none">
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">🍲</span>
+        {/* STANDALONE OWNER PORTAL HEADER — Wood-grain bar matching brand */}
+        <header className="surface-wood-bar border-b-2 border-[#C88A2E]/45 px-4 sm:px-6 lg:px-10 xl:px-14 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md select-none">
+          <div className="flex items-center gap-3.5">
+            <Logo size="sm" onDarkWood />
+            <div className="hidden sm:block h-7 w-px bg-[#C88A2E]/35" aria-hidden="true" />
             <div className="text-center sm:text-left">
-              <h1 className="text-sm font-serif font-black uppercase tracking-wider text-[#E74C3C]">
-                BÁNH CANH CÁ LÓC MIỀN TRUNG
-              </h1>
-              <p className="text-[10px] text-[#8B7E74] font-mono uppercase tracking-widest mt-0.5">
-                CỔNG QUẢN TRỊ CHẤT LƯỢNG CAO • DÀNH CHO CHỦ QUÁN
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E3B463]">
+                Điều Hành Quán Ăn
+              </p>
+              <p className="text-[11px] text-[#DFCBB2]/85">
+                Bán tại chỗ · Xử lý đơn hàng · Giao nhận &amp; Thực đơn
               </p>
             </div>
           </div>
           
-          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3.5 text-xs">
-            <span className={`bg-emerald-100 border border-emerald-300 text-emerald-700 font-mono px-3 py-1 rounded-sm text-[9px] font-bold flex items-center gap-1.5 ${isBackendConnected ? '' : 'opacity-50 grayscale'}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${isBackendConnected ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`}></span>
-              {isBackendConnected ? 'CONNECTED TO SPRING BOOT API' : 'OFFLINE SIMULATOR'}
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 text-xs">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+              isBackendConnected
+                ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                : 'bg-stone-900/70 border-stone-600/50 text-stone-300'
+            }`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isBackendConnected ? 'bg-emerald-400 animate-pulse' : 'bg-stone-400'}`} />
+              {isBackendConnected ? 'Hệ thống trực tuyến' : 'Chế độ ngoại tuyến'}
             </span>
-            <div className="text-center sm:text-right">
-              <p className="font-bold text-[#E74C3C] text-[11px]">ADMIN • {user.username}</p>
-              <p className="max-w-[150px] truncate text-[9px] text-[#8B7E74] font-mono">{user.email}</p>
+            <div className="hidden md:block text-right pr-1">
+              <p className="font-bold text-[#FAF3E6] text-[11px] leading-tight">
+                {user.role === 'super_admin' ? 'SUPER ADMIN' : 'QUẢN LÝ'} · {user.username}
+              </p>
+              <p className="max-w-[160px] truncate text-[10px] text-[#DFCBB2]/75 font-mono">{user.email}</p>
             </div>
             <button
+              type="button"
               onClick={() => setActiveTab(activeTab === 'profile' ? 'admin' : 'profile')}
-              className={`text-[10px] uppercase font-bold tracking-wider px-3.5 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 ${
+              className={`text-[11px] font-bold px-3.5 py-1.5 rounded-lg transition-all cursor-pointer shrink-0 border ${
                 activeTab === 'profile'
-                  ? 'bg-[#D97706] text-white'
-                  : 'bg-[#F3F0E9] text-[#3E2F26] hover:bg-[#E5E1D8]'
+                  ? 'bg-[#C88A2E] text-[#1D0F0A] border-[#E3B463]'
+                  : 'bg-[#3A2013]/85 text-[#FAF3E6] border-[#C88A2E]/40 hover:bg-[#4B2918]'
               }`}
             >
               {activeTab === 'profile' ? 'Quản Lý' : 'Tài Khoản'}
             </button>
             <button 
+              type="button"
               onClick={handleLogout}
-              className="bg-[#E74C3C] hover:bg-[#C0392B] text-white text-[10px] uppercase font-bold tracking-wider px-3.5 py-1.5 rounded-xl transition-all cursor-pointer shadow-xs shrink-0"
+              className="bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] text-[11px] font-bold px-3.5 py-1.5 rounded-lg transition-all cursor-pointer border border-[#E3B463]/35 shadow-xs shrink-0"
             >
               Đăng xuất
             </button>
@@ -1309,65 +1319,32 @@ export default function App() {
         </header>
 
         {/* CONTAINER FOR STANDALONE OWNER PORTAL */}
-        <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-8 space-y-6">
-          
+        <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-6">
           {activeTab === 'profile' ? (
-            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} />
+            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} orderCount={orders.length} />
           ) : (
-          <>
-          {/* Active Business Performance Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white border border-[#E5E1D8] rounded-2xl p-4.5 shadow-sm">
-              <p className="text-[9px] uppercase font-bold text-[#8B7E74] font-mono">Đơn Hàng Gần Đây</p>
-              <h4 className="text-2xl font-serif font-bold text-[#E74C3C] mt-1">{orders.length} Đơn hàng</h4>
-              <p className="text-[9px] text-[#8B7E74] mt-1 font-mono">Đồng bộ trực tiếp SQL</p>
-            </div>
-            <div className="bg-white border border-[#E5E1D8] rounded-2xl p-4.5 shadow-sm">
-              <p className="text-[9px] uppercase font-bold text-[#8B7E74] font-mono">Doanh thu tích lũy</p>
-              <h4 className="text-2xl font-serif font-bold text-emerald-600 mt-1">
-                {orders.filter(o => o.status === 'completed').reduce((sum, o) => sum + o.totalAmount, 0).toLocaleString('vi-VN')} đ
-              </h4>
-              <p className="text-[9px] text-[#8B7E74] mt-1 font-mono">Tổng hóa đơn thành công</p>
-            </div>
-            <div className="bg-white border border-[#E5E1D8] rounded-2xl p-4.5 shadow-sm">
-              <p className="text-[9px] uppercase font-bold text-[#8B7E74] font-mono">Nhân sự giao hàng</p>
-              <h4 className="text-2xl font-serif font-bold text-blue-600 mt-1">
-                {drivers.length} Tài xế
-              </h4>
-              <p className="text-[9px] text-[#8B7E74] mt-1 font-mono">{drivers.filter(d => d.status === 'available').length} shipper sẵn sàng</p>
-            </div>
-            <div className="bg-white border border-[#E5E1D8] rounded-2xl p-4.5 shadow-sm">
-              <p className="text-[9px] uppercase font-bold text-[#8B7E74] font-mono">Khách hàng tương tác</p>
-              <h4 className="text-2xl font-serif font-bold text-purple-600 mt-1">
-                {new Set(orders.map(o => o.customerName)).size || 1} người dùng
-              </h4>
-              <p className="text-[9px] text-[#8B7E74] mt-1 font-mono">Tự động cộng dồn</p>
-            </div>
-          </div>
-
-          <AdminDashboard 
-            orders={orders}
-            drivers={drivers}
-            products={products}
-            isBackendConnected={isBackendConnected}
-            userRole={user.role}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            onCreateDriver={handleCreateDriver}
-            onUpdateDriverStatus={handleUpdateDriverStatus}
-            onRefreshDrivers={handleRefreshDrivers}
-            onRefreshOrders={handleRefreshOrders}
-            onUpdateOrderProgress={handleUpdateOrderProgress}
-            onCreateProduct={handleCreateProduct}
-            onUpdateProduct={handleUpdateProduct}
-            onDeleteProduct={handleDeleteProduct}
-            onShowToast={showToast}
-          />
-          </>
+            <AdminDashboard 
+              orders={orders}
+              drivers={drivers}
+              products={products}
+              isBackendConnected={isBackendConnected}
+              userRole={user.role}
+              onUpdateOrderStatus={handleUpdateOrderStatus}
+              onCreateDriver={handleCreateDriver}
+              onUpdateDriverStatus={handleUpdateDriverStatus}
+              onRefreshDrivers={handleRefreshDrivers}
+              onRefreshOrders={handleRefreshOrders}
+              onUpdateOrderProgress={handleUpdateOrderProgress}
+              onCreateProduct={handleCreateProduct}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
+              onShowToast={showToast}
+            />
           )}
         </main>
 
-        <footer className="bg-[#FFFAF3] border-t border-[#E5E1D8] py-6 text-center text-[10px] text-[#8B7E74] font-mono uppercase tracking-wider select-none">
-          Cổng Nghiệp Vụ - Bánh Canh Cá Lóc Miền Trung © 1998 - 2026 • Spring Boot API
+        <footer className="surface-wood-bar border-t border-[#C88A2E]/35 py-4 text-center text-[11px] text-[#DFCBB2]/80 select-none">
+          Bánh Canh Cá Lóc Miền Trung © 1998 – 2026 · Hệ thống điều hành quán ăn
         </footer>
 
         {/* TOAST SYSTEM NOTIFICATIONS */}
@@ -1376,6 +1353,7 @@ export default function App() {
           onClose={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
         />
       </div>
+      </MotionConfig>
     );
   }
 
