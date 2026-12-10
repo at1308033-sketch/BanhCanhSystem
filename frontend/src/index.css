@@ -1,8 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;0,900;1,500;1,600&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif: "Playfair Display", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -13,12 +13,56 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Bề mặt gỗ gụ / gỗ lim vân tự nhiên cho bảng hiệu, header, hero và footer */
+.surface-wood-dark {
+  background-color: #26150D;
+  background-image:
+    linear-gradient(135deg, rgba(24, 12, 7, 0.86) 0%, rgba(42, 23, 14, 0.78) 50%, rgba(20, 10, 6, 0.90) 100%),
+    url('/assets/wood-grain-dark.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+/* Bề mặt gỗ gụ mỏng cho thanh điều hướng & thanh khắc cam kết */
+.surface-wood-bar {
+  background-color: #24130C;
+  background-image:
+    linear-gradient(90deg, rgba(28, 15, 9, 0.90) 0%, rgba(46, 25, 15, 0.84) 50%, rgba(28, 15, 9, 0.92) 100%),
+    url('/assets/wood-grain-dark.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+/* Nền giấy dó / gốm mộc ấm cho không gian thực đơn quán */
+.surface-parchment {
+  background-color: #F4EBDC;
+  background-image:
+    radial-gradient(rgba(120, 74, 34, 0.045) 1px, transparent 0),
+    linear-gradient(180deg, #F6EFE2 0%, #EFE3CE 100%);
+  background-size: 24px 24px, 100% 100%;
+}
+
+.dark .surface-parchment {
+  background-color: #170E0A;
+  background-image:
+    radial-gradient(rgba(227, 180, 99, 0.03) 1px, transparent 0),
+    linear-gradient(180deg, #1A100C 0%, #140B08 100%);
+  background-size: 24px 24px, 100% 100%;
+}
+
+/* Đường viền khung gỗ chạm khắc cổ */
+.frame-wood-brass {
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 165, 90, 0.32),
+    0 12px 32px -12px rgba(28, 14, 7, 0.45);
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #D97706;
+  outline: 2px solid #C88A2E;
   outline-offset: 2px;
 }
 

@@ -211,18 +211,18 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
   return (
     <>
       <article
-        className={`bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] hover:border-[#D97706]/60 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden relative group ${
+        className={`bg-[#FDF8EF] dark:bg-[#1E120C] rounded-xl border border-[#D9C6A5] dark:border-[#3A2419] hover:border-[#A82A1D]/60 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden relative group ${
           isOutOfStock ? 'opacity-65' : ''
         }`}
       >
         {/* Top badges */}
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
           {product.isBestSeller && (
-            <span className="bg-[#D97706] text-white text-[10px] font-bold uppercase px-2.5 py-1 rounded-lg tracking-wider shadow-xs">
+            <span className="bg-[#A82A1D] text-[#FAF3E6] text-[10px] font-bold uppercase px-2.5 py-1 rounded-[4px] tracking-wider border border-[#E3B463]/50 shadow-xs">
               Bán Chạy
             </span>
           )}
-          <span className="bg-white/90 dark:bg-[#1C1311]/90 backdrop-blur-xs text-[#2D241E] dark:text-[#EAE3D2] text-[10px] font-semibold px-2.5 py-1 rounded-lg border border-[#E5E1D8]/80 dark:border-[#2D2321]">
+          <span className="bg-[#24130C]/85 text-[#F5E6CC] text-[10px] font-semibold px-2.5 py-1 rounded-[4px] border border-[#D4A55A]/40">
             {getCategoryLabel(product)}
           </span>
         </div>
@@ -289,19 +289,19 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
             {product.description}
           </p>
 
-          <div className="flex justify-between items-center mt-auto pt-3 border-t border-[#F3F0E9] dark:border-[#2D2321]">
-            <span className="text-base sm:text-lg font-extrabold text-[#B45309] dark:text-amber-400">
+          <div className="flex justify-between items-center mt-auto pt-3 border-t border-[#E6D6BC] dark:border-[#3A2419]">
+            <span className="text-base sm:text-lg font-extrabold text-[#9A5B13] dark:text-[#E3B463]">
               {formatPrice(product.price)}
             </span>
             {isOutOfStock ? (
-              <span className="bg-[#6B5E54] text-white text-xs font-bold px-3 py-2 rounded-xl">
+              <span className="bg-[#6B5E54] text-white text-xs font-bold px-3 py-2 rounded-lg">
                 Hết hàng
               </span>
             ) : (
               <button
                 type="button"
                 onClick={handleQuickAdd}
-                className="bg-[#F3EFE6] dark:bg-[#251A18] hover:bg-[#D97706] dark:hover:bg-[#D97706] text-[#2D241E] dark:text-[#FAF8F5] hover:text-white px-3.5 py-2 rounded-xl transition-colors flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer border border-[#E5E1D8] dark:border-[#332522] hover:border-[#D97706]"
+                className="bg-[#2A1810] dark:bg-[#3A2216] hover:bg-[#A82A1D] dark:hover:bg-[#A82A1D] text-[#FAF3E6] px-3.5 py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer border border-[#C88A2E]/45"
                 title="Thêm vào giỏ"
                 id={`add-btn-${product.id}`}
               >
