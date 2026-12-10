@@ -12,7 +12,7 @@ export function Hero({ onOrderNow }: HeroProps) {
         Miễn phí giao hàng
       </div>
 
-      <div className="relative z-10 max-w-xl">
+      <div className="relative z-10 max-w-2xl xl:max-w-3xl">
         <span className="bg-white/90 dark:bg-[#1C1311]/90 backdrop-blur px-3 py-1.5 rounded-full text-xs font-bold text-[#D97706] mb-4 inline-block tracking-wide shadow-xs border border-transparent dark:border-[#2D2321] animate-pulse">
           ĐẶC SẢN MIỀN TRUNG - ĐĂNG KÝ MỚI NHẬN QUÀ TO
         </span>

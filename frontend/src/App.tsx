@@ -1057,7 +1057,7 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3.5 text-xs">
             <span className={`bg-emerald-100 border border-emerald-300 text-emerald-700 font-mono px-3 py-1 rounded-sm text-[9px] font-bold flex items-center gap-1.5 ${isBackendConnected ? '' : 'opacity-50 grayscale'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${isBackendConnected ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`}></span>
-              {isBackendConnected ? 'CONNECTED TO SPRING BOOT MySQL' : 'OFFLINE SIMULATOR'}
+              {isBackendConnected ? 'CONNECTED TO SPRING BOOT API' : 'OFFLINE SIMULATOR'}
             </span>
             <div className="text-center sm:text-right">
               <p className="font-bold text-[#E74C3C] text-[11px]">ADMIN • {user.username}</p>
@@ -1083,7 +1083,7 @@ export default function App() {
         </header>
 
         {/* CONTAINER FOR STANDALONE OWNER PORTAL */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-8 space-y-6">
           
           {activeTab === 'profile' ? (
             <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} />
@@ -1168,7 +1168,7 @@ export default function App() {
         onToggleDarkMode={() => setIsDarkMode(prev => !prev)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-6">
         
         {/* ORDER CONFIRMATION FULL PAGE */}
         {showConfirmation ? (
@@ -1241,7 +1241,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
                 {products.filter(p => p.isBestSeller && p.isAvailable).map((product) => (
                   <ProductCard 
                     key={product.id}
@@ -1303,7 +1303,7 @@ export default function App() {
             </div>
 
             {/* Grid display products */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
               {filteredProducts.map((product) => (
                 <ProductCard 
                   key={product.id}
@@ -1359,7 +1359,7 @@ export default function App() {
               drivers={drivers}
             />
           ) : (
-            <div className="max-w-7xl mx-auto px-4 py-20 text-center">
+            <div className="w-full px-4 py-20 text-center">
               <div className="bg-[#FAF8F5] dark:bg-[#211715] p-10 rounded-3xl border border-[#E5E1D8] dark:border-[#2D2321] max-w-md mx-auto">
                 <span className="text-5xl mb-4 block">🔒</span>
                 <h3 className="font-serif text-xl font-bold text-[#2D241E] dark:text-[#FAF8F5] mb-2">Vui lòng đăng nhập</h3>
@@ -1408,7 +1408,7 @@ export default function App() {
 
       {/* FOOTER */}
       <footer className="bg-white dark:bg-[#1C1311] border-t border-[#E5E1D8] dark:border-[#2D2321] mt-12 py-8 text-xs text-[#8B7E74] dark:text-[#B2A496] font-medium font-mono transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <div className="md:col-span-5 text-center md:text-left">
             <span className="font-serif text-sm font-black text-[#2D241E] dark:text-[#FAF8F5] block font-sans">Bánh Canh Cá Lóc Miền Trung</span>
             <p className="mt-1 text-[11px] leading-relaxed">Đậm đà tình Trung Bộ, nước súp ngạt nào củ nén xoa dịu lòng muôn năm.</p>

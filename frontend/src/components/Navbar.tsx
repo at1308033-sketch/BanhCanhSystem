@@ -43,7 +43,7 @@ export function Navbar({
 
   return (
     <nav className="sticky top-0 z-40 bg-white dark:bg-[#1C1311] border-b border-[#E5E1D8] dark:border-[#2D2321] shadow-sm transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14">
         <div className="flex justify-between h-16">
           {/* Logo Brand */}
           <div className="flex-shrink-0 flex items-center cursor-pointer" onClick={() => handleLinkClick('home')}>
