@@ -126,9 +126,9 @@ export function TrackingSection({
   };
 
   return (
-    <div className="text-[#3E2F26] dark:text-[#EAE3D2]">
+    <div className="w-full text-[#3E2F26] dark:text-[#EAE3D2]">
       {/* Header design pattern */}
-      <div className="text-center max-w-2xl mx-auto mb-8">
+      <div className="text-center max-w-4xl mx-auto mb-8">
         <span className="text-[#D97706] font-mono text-xs uppercase tracking-widest font-black">Chức năng thời gian thực</span>
         <h2 className="text-2xl font-serif font-bold text-[#2D241E] dark:text-[#FAF8F5] mt-1 mb-2">
           Hệ Thống Theo Dõi Đơn Hàng & Tài Xế Luân Chuyển
@@ -766,7 +766,7 @@ export function TrackingSection({
           ) : (
             <div className="bg-white dark:bg-[#150F0D] p-12 text-center rounded-3xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-xs">
               <h3 className="font-bold text-lg text-[#2D241E] dark:text-[#FAF8F5]">Vui lòng chọn hoặc đặt một đơn</h3>
-              <p className="text-xs text-[#8B7E74] dark:text-[#B2A496] max-w-sm mx-auto mt-1">Đơn bánh canh cá lóc nóng nổi và hành nén rang giòn sau khi đặt sẽ tự xuất hiện ngay phía cột bên trái!</p>
+              <p className="text-xs text-[#8B7E74] dark:text-[#B2A496] max-w-lg mx-auto mt-1">Đơn bánh canh cá lóc nóng nổi và hành nén rang giòn sau khi đặt sẽ tự xuất hiện ngay phía cột bên trái!</p>
             </div>
           )}
         </div>

@@ -299,7 +299,7 @@ export function DriverDashboard({
       {/* ===== TAB: ĐƠN MỚI ===== */}
       {activeTab === 'new' && (
         <div className="animate-fade-in">
-          <div className="bg-gradient-to-br from-[#D97706] to-[#B85A00] text-white px-5 pt-12 pb-6 rounded-b-3xl shadow-lg">
+          <div className="surface-wood-dark text-[#FAF3E6] px-4 sm:px-6 lg:px-10 xl:px-14 pt-10 pb-8 rounded-b-3xl shadow-lg border-b-2 border-[#C88A2E]/45">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h1 className="font-bold text-lg">Xin chào, {currentUser.fullName || currentUser.username}!</h1>
@@ -336,7 +336,7 @@ export function DriverDashboard({
             </div>
           </div>
 
-          <div className="px-4 -mt-3">
+          <div className="px-4 sm:px-6 lg:px-10 xl:px-14 -mt-4">
             <div className="flex gap-2">
               {[
                 { label: 'Đơn mới', count: newTrips.length, icon: <Package className="w-5 h-5" />, color: 'text-amber-500', bg: 'bg-amber-100 dark:bg-amber-950/30' },
@@ -354,7 +354,7 @@ export function DriverDashboard({
             </div>
           </div>
 
-          <div className="px-4 mt-5">
+          <div className="px-4 sm:px-6 lg:px-10 xl:px-14 mt-5">
             <h2 className="font-bold text-sm text-[#2D241E] dark:text-[#FAF8F5] flex items-center gap-2 mb-3">
               <Package className="w-4 h-4 text-[#D97706]" /> Đơn hàng mới
               {newTrips.length > 0 && (
@@ -371,7 +371,7 @@ export function DriverDashboard({
                 <p className="text-xs text-[#8B7E74] mt-1">Bật trạng thái "Rảnh" để nhận đơn mới</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {newTrips.map(trip => {
                   const order = getOrderForTrip(trip);
                   const statusConf = STATUS_CONFIG[trip.status] || STATUS_CONFIG.assigned;
@@ -491,7 +491,7 @@ export function DriverDashboard({
       {/* ===== TAB: ĐANG GIAO ===== */}
       {activeTab === 'delivering' && (
         <div className="animate-fade-in">
-          <div className="bg-white dark:bg-[#1C1311] px-5 pt-12 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">
+          <div className="bg-white dark:bg-[#1C1311] px-4 sm:px-6 lg:px-10 xl:px-14 pt-10 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">
             <div className="flex items-center justify-between mb-1">
               <h1 className="font-bold text-lg text-[#2D241E] dark:text-[#FAF8F5] flex items-center gap-2">
                 <Bike className="w-5 h-5 text-[#D97706]" /> Đang giao
@@ -503,7 +503,7 @@ export function DriverDashboard({
             <p className="text-xs text-[#8B7E74]">{deliveringTrips.length} chuyến đang thực hiện</p>
           </div>
 
-          <div className="px-4 pt-4 pb-8 space-y-3">
+          <div className="px-4 sm:px-6 lg:px-10 xl:px-14 pt-4 pb-8">
             {deliveringTrips.length === 0 ? (
               <div className="text-center py-20 bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321]">
                 <div className="w-20 h-20 rounded-full bg-sky-100 dark:bg-sky-950/30 flex items-center justify-center mx-auto mb-4">
@@ -513,7 +513,8 @@ export function DriverDashboard({
                 <p className="text-xs text-[#8B7E74] mt-1">Các đơn đã nhận sẽ xuất hiện ở đây</p>
               </div>
             ) : (
-              deliveringTrips.map(trip => {
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {deliveringTrips.map(trip => {
                 const order = getOrderForTrip(trip);
                 const statusConf = STATUS_CONFIG[trip.status] || STATUS_CONFIG.assigned;
                 const nextAction = getNextAction(trip);
@@ -592,7 +593,8 @@ export function DriverDashboard({
                     )}
                   </div>
                 );
-              })
+              })}
+              </div>
             )}
           </div>
         </div>
@@ -601,13 +603,13 @@ export function DriverDashboard({
       {/* ===== TAB: LỊCH SỬ ===== */}
       {activeTab === 'history' && (
         <div className="animate-fade-in">
-          <div className="bg-white dark:bg-[#1C1311] px-5 pt-12 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">
+          <div className="bg-white dark:bg-[#1C1311] px-4 sm:px-6 lg:px-10 xl:px-14 pt-10 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">
             <h1 className="font-bold text-lg text-[#2D241E] dark:text-[#FAF8F5] flex items-center gap-2">
               <Clock className="w-5 h-5 text-[#D97706]" /> Lịch sử giao hàng
             </h1>
           </div>
 
-          <div className="px-4 pt-4 pb-8 space-y-4">
+          <div className="px-4 sm:px-6 lg:px-10 xl:px-14 pt-4 pb-8 space-y-4">
             <div className="bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/20 dark:to-[#1C1311] rounded-2xl border border-amber-200 dark:border-amber-900/40 p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-bold text-xs text-[#2D241E] dark:text-[#FAF8F5] flex items-center gap-1.5">
@@ -636,7 +638,7 @@ export function DriverDashboard({
                 <p className="text-xs text-[#8B7E74] mt-1">Các đơn đã giao sẽ xuất hiện ở đây</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {completedTrips.sort((a, b) => new Date(b.deliveredAt || b.updatedAt).getTime() - new Date(a.deliveredAt || a.updatedAt).getTime()).map(trip => {
                   const order = getOrderForTrip(trip);
                   return (
@@ -691,16 +693,16 @@ export function DriverDashboard({
       {/* ===== TAB: CÁ NHÂN ===== */}
       {activeTab === 'profile' && (
         <div className="animate-fade-in">
-          <div className="bg-gradient-to-br from-[#D97706] to-[#B85A00] text-white px-5 pt-12 pb-16 rounded-b-3xl shadow-lg text-center">
-            <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3 border-4 border-white/30">
-              <User className="w-10 h-10 text-white" />
+          <div className="surface-wood-dark text-[#FAF3E6] px-4 sm:px-6 lg:px-10 xl:px-14 pt-10 pb-16 rounded-b-3xl shadow-lg border-b-2 border-[#C88A2E]/45 text-center">
+            <div className="w-20 h-20 rounded-full bg-white/15 flex items-center justify-center mx-auto mb-3 border-4 border-[#E3B463]/40">
+              <User className="w-10 h-10 text-[#FAF3E6]" />
             </div>
-            <h1 className="font-bold text-lg">{myDriver.name || currentUser.fullName || currentUser.username}</h1>
-            <p className="text-sm text-white/80">{myDriver.vehicleType || myDriver.vehicle}</p>
+            <h1 className="font-serif font-bold text-xl">{myDriver.name || currentUser.fullName || currentUser.username}</h1>
+            <p className="text-sm text-[#DFCBB2]">{myDriver.vehicleType || myDriver.vehicle}</p>
           </div>
 
-          <div className="px-4 -mt-10 space-y-3">
-            <div className="bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-sm p-4 space-y-3">
+          <div className="px-4 sm:px-6 lg:px-10 xl:px-14 -mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-sm p-5 space-y-3">
               <div className="flex items-center justify-between py-2 border-b border-[#E5E1D8] dark:border-[#2D2321]">
                 <span className="text-xs text-[#8B7E74]">Trạng thái</span>
                 <div className="flex gap-1">
@@ -756,7 +758,8 @@ export function DriverDashboard({
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-sm p-4">
+            <div className="lg:col-span-5 space-y-4">
+            <div className="bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-sm p-5">
               <h3 className="font-bold text-xs text-[#2D241E] dark:text-[#FAF8F5] flex items-center gap-1.5 mb-3">
                 <TrendingUp className="w-4 h-4 text-[#D97706]" /> Thống kê
               </h3>
@@ -791,13 +794,14 @@ export function DriverDashboard({
                 <LogOut className="w-4 h-4" /> Đăng xuất
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* ===== BOTTOM TAB BAR ===== */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#1C1311] border-t border-[#E5E1D8] dark:border-[#2D2321] z-40 px-2 pb-safe">
-        <div className="flex justify-around items-center max-w-lg mx-auto">
+      <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#1C1311] border-t border-[#E5E1D8] dark:border-[#2D2321] z-40 px-4 pb-safe">
+        <div className="flex justify-around items-center max-w-4xl mx-auto">
           {[
             { key: 'new' as TabType, icon: <Package className="w-5 h-5" />, label: 'Đơn Mới', badge: newTrips.length },
             { key: 'delivering' as TabType, icon: <Bike className="w-5 h-5" />, label: 'Đang Giao', badge: deliveringTrips.length },

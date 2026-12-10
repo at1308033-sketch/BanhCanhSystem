@@ -263,7 +263,7 @@ export function OrderConfirmation({
   if (!isOpen) return null;
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="w-full">
       
       {/* Header */}
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">

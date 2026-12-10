@@ -14,7 +14,7 @@ import { AuthModal } from './components/AuthModal';
 
 import { Product, CartItem, User, Order, Driver, OrderStatus, ProductReview, OrderItem, ProductOption, Promotion, Category } from './types';
 import { ApiService, clearAuthToken, getAuthToken } from './services/api';
-import { Sparkles, Utensils, MessageCircle, Heart, Info, Clock, CheckCircle2, ShoppingCart, Search, X, MapPin, Phone } from 'lucide-react';
+import { Sparkles, Utensils, MessageCircle, Heart, Info, Clock, CheckCircle2, ShoppingCart, Search, X, MapPin, Phone, Lock } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { Logo } from './components/Logo';
 import { CloudDividerDecor, ShallotFlameIcon, ThermalDeliveryIcon, WoodenTableIcon, HeritageCoinSealIcon } from './components/CraftIcons';
@@ -1494,38 +1494,54 @@ export default function App() {
 
         {/* VIEW 4: REAL-TIME SECURE SHIPPER TRACKING */}
         {activeTab === 'tracking' && (
-          user ? (
-            <TrackingSection
-              activeOrders={myOrders}
-              onSendMessage={handleSendMessage}
-              chatHistory={chatHistory}
-              reviews={reviews}
-              onAddReview={handleAddReview}
-              currentUser={user}
-              onCancelOrder={(orderId) => handleUpdateOrderStatus(orderId, 'cancelled')}
-              onConfirmReceived={handleConfirmReceived}
-              drivers={drivers}
-            />
-          ) : (
-            <div className="w-full px-4 py-20 text-center">
-              <div className="bg-[#FAF8F5] dark:bg-[#211715] p-10 rounded-3xl border border-[#E5E1D8] dark:border-[#2D2321] max-w-md mx-auto">
-                <span className="text-5xl mb-4 block">🔒</span>
-                <h3 className="font-serif text-xl font-bold text-[#2D241E] dark:text-[#FAF8F5] mb-2">Vui lòng đăng nhập</h3>
-                <p className="text-xs text-[#8B7E74] dark:text-[#B2A496] mb-6">Bạn cần đăng nhập để theo dõi đơn hàng của mình.</p>
-                <button onClick={() => setAuthOpen(true)}
-                  className="bg-[#D97706] hover:bg-[#D97706]/90 text-white font-bold px-6 py-2.5 rounded-xl text-xs cursor-pointer">
-                  Đăng nhập ngay
-                </button>
+          <PageTransition pageKey="tracking" className="w-full">
+            {user ? (
+              <TrackingSection
+                activeOrders={myOrders}
+                onSendMessage={handleSendMessage}
+                chatHistory={chatHistory}
+                reviews={reviews}
+                onAddReview={handleAddReview}
+                currentUser={user}
+                onCancelOrder={(orderId) => handleUpdateOrderStatus(orderId, 'cancelled')}
+                onConfirmReceived={handleConfirmReceived}
+                drivers={drivers}
+              />
+            ) : (
+              <div className="w-full py-14">
+                <div className="w-full max-w-2xl mx-auto rounded-2xl border border-[#D4BC96] dark:border-[#3D2518] bg-[#FDF8EF] dark:bg-[#1E120C] overflow-hidden shadow-md">
+                  <div className="surface-wood-dark px-6 py-5 border-b border-[#C88A2E]/40 flex items-center justify-center gap-3 text-[#FAF3E6]">
+                    <span className="w-10 h-10 rounded-full bg-[#3A2013]/85 border border-[#C88A2E]/50 flex items-center justify-center text-[#E3B463]">
+                      <Lock className="w-5 h-5" aria-hidden="true" />
+                    </span>
+                    <div className="text-left">
+                      <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#E3B463]">Theo dõi trực tuyến</p>
+                      <h3 className="font-serif text-xl font-bold">Vui lòng đăng nhập</h3>
+                    </div>
+                  </div>
+                  <div className="p-8 text-center space-y-5">
+                    <p className="text-sm text-[#6B503B] dark:text-[#CDBB9E] leading-relaxed">
+                      Đăng nhập tài khoản để xem tiến độ nấu bánh canh, vị trí tài xế theo thời gian thực và lịch sử các đơn hàng của bạn.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAuthOpen(true)}
+                      className="bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] font-bold px-7 py-3 rounded-lg text-sm cursor-pointer transition-colors border border-[#E3B463]/40 shadow-sm"
+                    >
+                      Đăng nhập ngay
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          )
+            )}
+          </PageTransition>
         )}
 
         {/* VIEW 5: PROFILE / TÀI KHOẢN */}
         {activeTab === 'profile' && user && (
-          <div className="max-w-4xl mx-auto">
-            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} />
-          </div>
+          <PageTransition pageKey="profile" className="w-full">
+            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} orderCount={myOrders.length} />
+          </PageTransition>
         )}
 
         {/* VIEW 6: ADMIN / CHỦ QUÁN AND JAVA SOURCE CONSOLE */}

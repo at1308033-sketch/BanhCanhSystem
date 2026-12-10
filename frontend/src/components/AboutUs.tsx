@@ -61,7 +61,7 @@ export function AboutUs() {
   return (
     <section id="about-section" className="py-10 text-[#3B2518] dark:text-[#EADBC7] relative">
       {/* Tiêu đề chương kèm hoa văn mây lành */}
-      <WoodReveal className="text-center max-w-3xl mx-auto mb-10">
+      <WoodReveal className="text-center max-w-4xl mx-auto mb-10">
         <CloudDividerDecor label="Bánh canh cá lóc miền trung" className="mb-3" />
         <h2 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] leading-snug">
           Hành Trình Gửi Gắm Tình Quê Qua Từng Tô Bánh Canh Sóng Sánh
