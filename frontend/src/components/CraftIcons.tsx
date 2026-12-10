@@ -160,3 +160,98 @@ export function CarvedCorner({ className = 'w-6 h-6' }: IconProps) {
     </svg>
   );
 }
+
+/**
+ * Đèn lồng lụa Hội An treo trang trí góc bảng hiệu gỗ
+ */
+export function HangingLanternDecor({ className = 'w-11 h-20' }: IconProps) {
+  return (
+    <svg viewBox="0 0 48 88" fill="none" className={className} aria-hidden="true">
+      {/* Dây treo */}
+      <line x1="24" y1="0" x2="24" y2="14" stroke="#D4A55A" strokeWidth="1.8" />
+      {/* Nắp gỗ trên */}
+      <rect x="17" y="13" width="14" height="4" rx="1" fill="#2A1810" stroke="#D4A55A" strokeWidth="1.2" />
+      {/* Bầu đèn lụa son đỏ phát sáng ấm */}
+      <ellipse cx="24" cy="36" rx="16" ry="20" fill="url(#lanternGlow)" stroke="#E3B463" strokeWidth="1.4" />
+      {/* Nan tre uốn cong trên bầu đèn */}
+      <path d="M24 16v40M17 17.5c-4.5 12-4.5 25 0 37M31 17.5c4.5 12 4.5 25 0 37" stroke="#E3B463" strokeWidth="0.9" opacity="0.65" />
+      {/* Đế gỗ dưới */}
+      <rect x="18" y="55" width="12" height="4" rx="1" fill="#2A1810" stroke="#D4A55A" strokeWidth="1.2" />
+      {/* Tua rua vàng đồng */}
+      <path d="M24 59v19M21.5 60l-1.5 14M26.5 60l1.5 14" stroke="#E3B463" strokeWidth="1.3" strokeLinecap="round" opacity="0.85" />
+      <circle cx="24" cy="63" r="2" fill="#A82A1D" stroke="#E3B463" strokeWidth="1" />
+      <defs>
+        <radialGradient id="lanternGlow" cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stopColor="#F5B84E" stopOpacity="0.95" />
+          <stop offset="55%" stopColor="#B83222" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#6D180F" stopOpacity="0.98" />
+        </radialGradient>
+      </defs>
+    </svg>
+  );
+}
+
+/**
+ * Hoa văn mây lành & chỉ đồng ngăn cách chương (thay đường gạch ngang đơn điệu)
+ */
+export function CloudDividerDecor({ label, className = '' }: { label?: string; className?: string }) {
+  return (
+    <div className={`flex items-center justify-center gap-3 select-none ${className}`} aria-hidden="true">
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#B8925A]/60 to-[#B8925A]" />
+      <svg viewBox="0 0 64 18" fill="none" className="w-14 h-4 text-[#9A5B13] dark:text-[#E3B463] shrink-0">
+        <path
+          d="M4 9h12c2-4 6-6 10-4 2-3 10-3 12 0 4-2 8 0 10 4h12"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <circle cx="32" cy="9" r="2.2" fill="currentColor" />
+      </svg>
+      {label && (
+        <span className="font-mono text-[11px] uppercase tracking-[0.24em] font-bold text-[#9A5B13] dark:text-[#E3B463] shrink-0">
+          {label}
+        </span>
+      )}
+      <svg viewBox="0 0 64 18" fill="none" className="w-14 h-4 text-[#9A5B13] dark:text-[#E3B463] shrink-0 -scale-x-100">
+        <path
+          d="M4 9h12c2-4 6-6 10-4 2-3 10-3 12 0 4-2 8 0 10 4h12"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <circle cx="32" cy="9" r="2.2" fill="currentColor" />
+      </svg>
+      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#B8925A]/60 to-[#B8925A]" />
+    </div>
+  );
+}
+
+/**
+ * Nhánh trúc thủy mặc trang trí góc nền giấy dó
+ */
+export function BambooSprigDecor({ className = 'w-28 h-28' }: IconProps) {
+  return (
+    <svg viewBox="0 0 120 120" fill="none" className={className} aria-hidden="true">
+      <path d="M104 116C96 86 88 54 78 14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M84 42l10-3M91 70l10-3M98 96l9-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      {/* Lá trúc */}
+      <path d="M84 40C68 32 52 34 38 42c15 3 31 2 46-2Z" fill="currentColor" opacity="0.65" />
+      <path d="M80 28C66 18 52 14 38 14c12 8 26 14 42 14Z" fill="currentColor" opacity="0.5" />
+      <path d="M90 66C72 60 56 64 42 74c16 1 32-1 48-8Z" fill="currentColor" opacity="0.55" />
+      <path d="M88 52c10-10 20-16 30-18-8 10-18 16-30 18Z" fill="currentColor" opacity="0.45" />
+    </svg>
+  );
+}
+
+/**
+ * Làn khói nóng bốc lên trên tô bánh canh
+ */
+export function SteamWispSvg({ className = 'w-16 h-12' }: IconProps) {
+  return (
+    <svg viewBox="0 0 80 56" fill="none" className={className} aria-hidden="true">
+      <path d="M22 50c-6-10 6-20 0-32-2-4-4-8-2-12" stroke="white" strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
+      <path d="M40 52c-7-12 7-22 0-36-2-4-3-8-1-12" stroke="white" strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
+      <path d="M58 50c-5-10 5-18 0-30-2-4-3-8-1-11" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+    </svg>
+  );
+}

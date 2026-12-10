@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { Product, ProductReview, ProductOption } from '../types';
 import { Plus, Star, MessageSquare, Check, Clock, X, AlertCircle } from 'lucide-react';
 import { ImageService } from '../services/api';
+import { SPRING_MODAL } from './MotionPrimitives';
 
 interface ProductCardProps {
   key?: string;
@@ -316,35 +318,38 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
       {/* Customization Modal Dialog */}
       {showOptions && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1311]/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#140A05]/65 backdrop-blur-xs"
           onClick={() => {
             setShowOptions(false);
             setSelectedOptions({});
             setValidationError('');
           }}
         >
-          <div
+          <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby={`opt-title-${product.id}`}
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={SPRING_MODAL}
             onClick={e => e.stopPropagation()}
-            className="bg-white dark:bg-[#1C1311] w-full max-w-lg max-h-[88vh] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] shadow-2xl flex flex-col overflow-hidden"
+            className="bg-[#FDF8EF] dark:bg-[#1E120C] w-full max-w-lg max-h-[88vh] rounded-xl border-2 border-[#C88A2E]/55 shadow-2xl flex flex-col overflow-hidden"
           >
-            {/* Modal Header */}
-            <div className="p-5 border-b border-[#E5E1D8] dark:border-[#2D2321] flex items-center gap-3.5">
+            {/* Modal Header gỗ gụ */}
+            <div className="surface-wood-dark p-5 border-b border-[#C88A2E]/45 flex items-center gap-3.5 text-[#FAF3E6]">
               {hasImage && (
                 <img
                   src={displayImage}
                   alt={product.name}
-                  className="w-14 h-14 rounded-xl object-cover border border-[#E5E1D8] dark:border-[#2D2321] shrink-0"
+                  className="w-14 h-14 rounded-lg object-cover border border-[#D4A55A]/50 shrink-0"
                   referrerPolicy="no-referrer"
                 />
               )}
               <div className="flex-1 min-w-0">
-                <h3 id={`opt-title-${product.id}`} className="font-bold text-base text-[#2D241E] dark:text-[#FAF8F5] truncate">
+                <h3 id={`opt-title-${product.id}`} className="font-serif font-bold text-base text-[#FAF3E6] truncate">
                   Tùy chọn {product.name}
                 </h3>
-                <p className="text-xs font-bold text-[#B45309] dark:text-amber-400 mt-0.5">
+                <p className="text-xs font-mono font-bold text-[#E3B463] mt-0.5">
                   Giá gốc: {formatPrice(product.price)}
                 </p>
               </div>
@@ -356,7 +361,7 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
                   setSelectedOptions({});
                   setValidationError('');
                 }}
-                className="p-2 rounded-lg text-[#6B5E54] hover:text-[#2D241E] dark:hover:text-[#FAF8F5] hover:bg-[#F3EFE6] dark:hover:bg-[#251A18] transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-[#DFCBB2] hover:text-[#FAF3E6] hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -492,7 +497,7 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 border-t border-[#E5E1D8] dark:border-[#2D2321] bg-[#FAF8F5] dark:bg-[#150F0D] flex items-center gap-3">
+            <div className="p-4 border-t border-[#D9C6A5] dark:border-[#3A2419] bg-[#F4EBDC] dark:bg-[#150C08] flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -500,20 +505,20 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
                   setSelectedOptions({});
                   setValidationError('');
                 }}
-                className="px-4 py-3 rounded-xl border border-[#E5E1D8] dark:border-[#2D2321] bg-white dark:bg-[#1C1311] text-xs font-bold text-[#3E2F26] dark:text-[#EAE3D2] hover:bg-[#F3EFE6] dark:hover:bg-[#251A18] cursor-pointer"
+                className="px-4 py-3 rounded-lg border border-[#D4BC96] dark:border-[#3A2419] bg-white dark:bg-[#1E120C] text-xs font-bold text-[#3B2518] dark:text-[#EADBC7] hover:bg-[#EFE3CE] dark:hover:bg-[#2A1810] cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleConfirmAdd}
-                className="flex-1 bg-[#D97706] hover:bg-[#B45309] text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="flex-1 bg-[#A82A1D] hover:bg-[#8E2015] text-[#FAF3E6] font-bold py-3 px-4 rounded-lg text-sm border border-[#E3B463]/45 flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Xác Nhận Thêm ({formatPrice(product.price + getSelectedPrice())})</span>
               </button>
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
 

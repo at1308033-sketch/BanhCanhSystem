@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { CartItem, User } from '../types';
 import { getUserTier, calculateAutoDiscount } from '../services/membership';
 import { ImageService } from '../services/api';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBowlFood } from '@fortawesome/free-solid-svg-icons';
 import { X, Trash2, ShoppingBag, Award, AlertTriangle, Truck, CheckCircle2 } from 'lucide-react';
+import { SPRING_MODAL } from './MotionPrimitives';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -82,17 +84,27 @@ export function CartDrawer({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden font-sans" role="dialog" aria-modal="true" aria-label="Giỏ hàng của bạn">
-      <div className="absolute inset-0 bg-[#1C1311]/50 backdrop-blur-xs transition-opacity" onClick={onClose} />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="absolute inset-0 bg-[#140A05]/60 backdrop-blur-xs"
+        onClick={onClose}
+      />
 
       <div className="absolute inset-y-0 right-0 max-w-full flex">
-        <div className="w-screen max-w-md bg-[#FAF8F5] dark:bg-[#150F0D] text-[#3E2F26] dark:text-[#EAE3D2] flex flex-col shadow-2xl border-l border-[#E5E1D8] dark:border-[#2D2321] transition-colors duration-300">
-          {/* Header */}
-          <div className="px-6 py-4 bg-white dark:bg-[#1C1311] border-b border-[#E5E1D8] dark:border-[#2D2321] flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#2D241E] dark:text-[#FAF8F5] flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-[#D97706]" aria-hidden="true" />
+        <motion.div
+          initial={{ x: '100%' }}
+          animate={{ x: 0 }}
+          transition={SPRING_MODAL}
+          className="w-screen max-w-md bg-[#F6EFE2] dark:bg-[#150C08] text-[#3B2518] dark:text-[#EADBC7] flex flex-col shadow-2xl border-l-2 border-[#C88A2E]/45"
+        >
+          {/* Header gỗ gụ đồng bộ */}
+          <div className="surface-wood-bar px-6 py-4 border-b border-[#C88A2E]/45 flex items-center justify-between text-[#FAF3E6]">
+            <h2 className="text-base font-serif font-bold flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 text-[#E3B463]" aria-hidden="true" />
               <span>Giỏ Hàng Của Bạn</span>
               {cartItems.length > 0 && (
-                <span className="text-xs font-bold bg-[#FEF3C7] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-300 px-2 py-0.5 rounded-full">
+                <span className="text-xs font-mono font-bold bg-[#A82A1D] text-[#FAF3E6] px-2 py-0.5 rounded-full border border-[#E3B463]/40">
                   {cartItems.reduce((s, i) => s + i.quantity, 0)} món
                 </span>
               )}
@@ -101,7 +113,7 @@ export function CartDrawer({
               type="button"
               aria-label="Đóng giỏ hàng"
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-[#F3EFE6] dark:hover:bg-[#2D2321] text-[#6B5E54] dark:text-[#B2A496] hover:text-[#2D241E] dark:hover:text-[#FAF8F5] cursor-pointer"
+              className="p-2 rounded-lg hover:bg-white/10 text-[#DFCBB2] hover:text-[#FAF3E6] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -281,17 +293,17 @@ export function CartDrawer({
           </div>
 
           {/* Footer controls */}
-          <div className="p-5 bg-white dark:bg-[#1C1311] border-t border-[#E5E1D8] dark:border-[#2D2321]">
+          <div className="p-5 bg-[#FDF8EF] dark:bg-[#1E120C] border-t border-[#D9C6A5] dark:border-[#3A2419]">
             <button
               type="button"
               onClick={handleStartCheckout}
               disabled={cartItems.length === 0}
-              className="w-full bg-[#D97706] hover:bg-[#B45309] disabled:bg-[#8B7E74]/30 disabled:cursor-not-allowed text-white text-center py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full bg-[#A82A1D] hover:bg-[#8E2015] disabled:bg-[#8B7E74]/35 disabled:cursor-not-allowed text-[#FAF3E6] text-center py-3.5 rounded-lg font-bold text-sm border border-[#E3B463]/45 flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               Tiến Hành Đặt Hàng • {finalTotal.toLocaleString('vi-VN')} đ
             </button>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* Confirmation Dialog for Item Removal */}

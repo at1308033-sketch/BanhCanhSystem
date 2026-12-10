@@ -26,11 +26,12 @@ describe('Hero', () => {
     expect(baseProps.onOrderNow).toHaveBeenCalledTimes(1);
   });
 
-  it('renders stat badges', () => {
+  it('renders real eatery hours, address, and dining info instead of fake AI stats', () => {
     render(<Hero {...baseProps} />);
-    expect(screen.getByText(/20\+/)).toBeInTheDocument();
-    expect(screen.getByText(/5\.000\+/)).toBeInTheDocument();
-    expect(screen.getByText(/25 Năm/)).toBeInTheDocument();
+    expect(screen.getByText(/06:30 – 21:30/)).toBeInTheDocument();
+    expect(screen.getByText(/01 Võ Văn Ngân/)).toBeInTheDocument();
+    expect(screen.getByText(/A01–VIP01/)).toBeInTheDocument();
+    expect(screen.queryByText(/5\.000\+/)).not.toBeInTheDocument();
   });
 
   it('renders Tìm hiểu link', () => {

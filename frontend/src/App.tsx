@@ -15,8 +15,10 @@ import { AuthModal } from './components/AuthModal';
 import { Product, CartItem, User, Order, Driver, OrderStatus, ProductReview, OrderItem, ProductOption, Promotion, Category } from './types';
 import { ApiService, clearAuthToken, getAuthToken } from './services/api';
 import { Sparkles, Utensils, MessageCircle, Heart, Info, Clock, CheckCircle2, ShoppingCart, Search, X, MapPin, Phone } from 'lucide-react';
+import { MotionConfig } from 'motion/react';
 import { Logo } from './components/Logo';
-import { ShallotFlameIcon, ThermalDeliveryIcon, WoodenTableIcon, HeritageCoinSealIcon } from './components/CraftIcons';
+import { CloudDividerDecor, ShallotFlameIcon, ThermalDeliveryIcon, WoodenTableIcon, HeritageCoinSealIcon } from './components/CraftIcons';
+import { PageTransition, WoodReveal } from './components/MotionPrimitives';
 import { Toaster, Toast } from './components/Toaster';
 
 export default function App() {
@@ -1188,6 +1190,7 @@ export default function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen surface-parchment text-[#3B2518] dark:text-[#EADBC7] transition-colors duration-300 font-sans flex flex-col antialiased">
       
       <Navbar 
@@ -1226,110 +1229,116 @@ export default function App() {
         <>
         {/* VIEW 1: HOME PAGE */}
         {activeTab === 'home' && (
-          <div className="space-y-12">
+          <PageTransition pageKey="home" className="space-y-10">
             
-            {/* Promotional Hero Banner with natural tone textures */}
+            {/* Promotional Hero Banner with traditional dark wood grain */}
             <Hero onOrderNow={() => setActiveTab('menu')} />
 
             {/* Dải cam kết quán kiểu bảng gỗ mộc nguyên khối — loại bỏ 4 hộp trắng bo tròn AI */}
-            <section aria-label="Giá trị phục vụ của quán" className="bg-[#FDF8EF] dark:bg-[#1E120C] border-y-2 border-[#B8925A]/55 dark:border-[#C88A2E]/35 rounded-xl shadow-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E0CFAF] dark:divide-[#3A2419]">
-                <div className="px-6 py-5 flex items-start gap-4">
-                  <ShallotFlameIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
-                  <div>
-                    <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Hương Vị Sánh Thơm</h2>
-                    <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Sợi bánh xắt mỏng bùi ngậy quyện nước dùng củ nén thơm cay.</p>
+            <WoodReveal>
+              <section aria-label="Giá trị phục vụ của quán" className="bg-[#FDF8EF] dark:bg-[#1E120C] border-y-2 border-[#B8925A]/55 dark:border-[#C88A2E]/35 rounded-xl shadow-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E0CFAF] dark:divide-[#3A2419]">
+                  <div className="px-6 py-5 flex items-start gap-4">
+                    <ShallotFlameIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
+                    <div>
+                      <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Hương Vị Sánh Thơm</h2>
+                      <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Sợi bánh xắt mỏng bùi ngậy quyện nước dùng củ nén thơm cay.</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="px-6 py-5 flex items-start gap-4">
-                  <ThermalDeliveryIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
-                  <div>
-                    <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Giao Hàng Thời Gian Thực</h2>
-                    <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Theo dõi tài xế trực tiếp, để nước dùng riêng giữ nóng trọn vị.</p>
+                  <div className="px-6 py-5 flex items-start gap-4">
+                    <ThermalDeliveryIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
+                    <div>
+                      <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Giao Hàng Thời Gian Thực</h2>
+                      <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Theo dõi tài xế trực tiếp, để nước dùng riêng giữ nóng trọn vị.</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="px-6 py-5 flex items-start gap-4">
-                  <WoodenTableIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
-                  <div>
-                    <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Ăn Tại Quán & Mang Về</h2>
-                    <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Đặt bàn gỗ A01–VIP01 trực tuyến hoặc tự đến quán lấy ngay.</p>
+                  <div className="px-6 py-5 flex items-start gap-4">
+                    <WoodenTableIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
+                    <div>
+                      <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Ăn Tại Quán & Mang Về</h2>
+                      <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Đặt bàn gỗ A01–VIP01 trực tuyến hoặc tự đến quán lấy ngay.</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="px-6 py-5 flex items-start gap-4">
-                  <HeritageCoinSealIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
-                  <div>
-                    <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Thanh Toán Linh Hoạt</h2>
-                    <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Hỗ trợ COD tiền mặt, ví MoMo và tự động tích điểm thành viên.</p>
+                  <div className="px-6 py-5 flex items-start gap-4">
+                    <HeritageCoinSealIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
+                    <div>
+                      <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Thanh Toán Linh Hoạt</h2>
+                      <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Hỗ trợ COD tiền mặt, ví MoMo và tự động tích điểm thành viên.</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            </WoodReveal>
+
+            <CloudDividerDecor label="Món ngon bán chạy" />
 
             {/* BEST SELLING HIGHLIGHTS */}
-            <div>
-              <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
-                <div>
-                  <span className="text-[#B45309] dark:text-amber-400 text-xs font-mono font-bold uppercase tracking-widest block">Nổi bật nhất hôm nay</span>
-                  <h2 className="text-2xl font-serif font-bold text-[#2D241E] dark:text-[#FAF8F5] mt-0.5">Món Ngon Bán Chạy Nhất Quán</h2>
+            <WoodReveal>
+              <div>
+                <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
+                  <div>
+                    <span className="text-[#9A5B13] dark:text-[#E3B463] text-xs font-mono font-bold uppercase tracking-widest block">Nổi bật nhất hôm nay</span>
+                    <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] mt-0.5">Món Ngon Bán Chạy Nhất Quán</h2>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setActiveTab('menu');
+                    }}
+                    className="text-xs font-bold text-[#A82A1D] dark:text-[#E3B463] hover:underline cursor-pointer"
+                  >
+                    {isLoadingBackend && products.length === 0 ? 'Đang tải thực đơn...' : `Xem tất cả ${products.length} Món →`}
+                  </button>
                 </div>
-                <button 
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setActiveTab('menu');
-                  }}
-                  className="text-xs font-bold text-[#B45309] dark:text-amber-400 hover:underline cursor-pointer"
-                >
-                  {isLoadingBackend && products.length === 0 ? 'Đang tải thực đơn...' : `Xem tất cả ${products.length} Món →`}
-                </button>
-              </div>
 
-              {isLoadingBackend && products.length === 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6" role="status" aria-busy="true" aria-label="Đang tải món ngon bán chạy">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="bg-white dark:bg-[#1C1311] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] overflow-hidden animate-pulse">
-                      <div className="aspect-[16/10] bg-[#EFEAE0] dark:bg-[#251A18]" />
-                      <div className="p-4 space-y-3">
-                        <div className="h-4 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-3/4" />
-                        <div className="h-3 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-full" />
-                        <div className="h-3 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-2/3" />
-                        <div className="flex justify-between pt-2">
-                          <div className="h-5 bg-[#EFEAE0] dark:bg-[#251A18] rounded w-20" />
-                          <div className="h-8 bg-[#EFEAE0] dark:bg-[#251A18] rounded-xl w-16" />
+                {isLoadingBackend && products.length === 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6" role="status" aria-busy="true" aria-label="Đang tải món ngon bán chạy">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="bg-[#FDF8EF] dark:bg-[#1E120C] rounded-xl border border-[#D9C6A5] dark:border-[#3A2419] overflow-hidden animate-pulse">
+                        <div className="aspect-[16/10] bg-[#EFE3CE] dark:bg-[#2A1810]" />
+                        <div className="p-4 space-y-3">
+                          <div className="h-4 bg-[#EFE3CE] dark:bg-[#2A1810] rounded w-3/4" />
+                          <div className="h-3 bg-[#EFE3CE] dark:bg-[#2A1810] rounded w-full" />
+                          <div className="h-3 bg-[#EFE3CE] dark:bg-[#2A1810] rounded w-2/3" />
+                          <div className="flex justify-between pt-2">
+                            <div className="h-5 bg-[#EFE3CE] dark:bg-[#2A1810] rounded w-20" />
+                            <div className="h-8 bg-[#EFE3CE] dark:bg-[#2A1810] rounded-lg w-16" />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
-                  {products.filter(p => p.isBestSeller && p.isAvailable).map((product) => (
-                    <ProductCard 
-                      key={product.id}
-                      product={product}
-                      onAddToCart={handleAddToCart}
-                      reviews={reviews}
-                      productOptions={productOptions}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
+                    {products.filter(p => p.isBestSeller && p.isAvailable).map((product) => (
+                      <ProductCard 
+                        key={product.id}
+                        product={product}
+                        onAddToCart={handleAddToCart}
+                        reviews={reviews}
+                        productOptions={productOptions}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </WoodReveal>
 
             {/* About us snippet display */}
-            <div className="border-t border-[#E5E1D8] dark:border-[#2D2321] pt-8">
+            <div className="pt-2">
               <AboutUs />
             </div>
 
-          </div>
+          </PageTransition>
         )}
 
         {/* VIEW 2: PRODUCT MENU */}
         {activeTab === 'menu' && (
-          <div className="space-y-6">
+          <PageTransition pageKey="menu" className="space-y-6">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#E5E1D8] dark:border-[#2D2321]">
               <div>
                 <span className="text-[#B45309] dark:text-amber-400 text-xs font-mono font-bold uppercase tracking-widest block">
@@ -1467,35 +1476,20 @@ export default function App() {
             )}
 
             {/* Highlighted info */}
-            <div className="p-4 bg-[#F3EFE6] dark:bg-[#231917] rounded-2xl border border-[#E5E1D8] dark:border-[#2D2321] text-xs text-[#3E2F26] dark:text-[#EAE3D2] flex items-center gap-3">
-              <Info className="w-4 h-4 text-[#B45309] dark:text-amber-400 shrink-0" aria-hidden="true" />
+            <div className="p-4 bg-[#FDF8EF] dark:bg-[#1E120C] rounded-xl border border-[#D4BC96] dark:border-[#3A2419] text-xs text-[#3B2518] dark:text-[#EADBC7] flex items-center gap-3">
+              <Info className="w-4 h-4 text-[#9A5B13] dark:text-[#E3B463] shrink-0" aria-hidden="true" />
               <p>
                 <strong>Mẹo nhỏ từ bếp:</strong> Sợi bánh canh nặn tay có độ dai tự nhiên. Khi đặt giao xa, hãy chọn chip <em>"Để nước dùng riêng"</em> để khi nhận món vẫn giữ nguyên độ dai nóng hổi!
               </p>
             </div>
-          </div>
+          </PageTransition>
         )}
 
         {/* VIEW 3: ABOUT US DESCRIPTION SECTION */}
         {activeTab === 'about' && (
-          <div className="space-y-12">
+          <PageTransition pageKey="about" className="space-y-10">
             <AboutUs />
-            
-            {/* Sincere Quality pledge card */}
-            <div className="bg-gradient-to-br from-[#F1EDE4] to-white rounded-3xl p-8 border border-[#E5E1D8] shadow-sm flex flex-col md:flex-row items-center gap-6">
-              <div className="text-7xl shrink-0">🤝</div>
-              <div>
-                <h4 className="font-serif text-xl font-bold text-[#2D241E] mb-2">Lời cam kết về sức khỏe cộng đồng</h4>
-                <p className="text-xs text-[#3E2F26] leading-relaxed mb-4">
-                  Bánh canh cá lóc là món ăn mang đậm hồn cốt xứ sở gió cát miền Trung. Tại quán, chúng tôi cam đoan không sử dụng cá lóc đông lạnh nhập khẩu thương mại. Toàn bộ là cá lóc bông nguyên con khỏe mạnh, đánh bắt luộc tẩm ướp tiêu đen củ nén mới tinh tươm mỗi bình minh. Sức khỏe và niềm hân hoan khi thưởng thức của quý khách là động lực tự hào nhất của gia đình chúng tôi!
-                </p>
-                <div className="flex gap-4">
-                  <span className="text-[10px] text-[#8B7E74] font-bold">✓ Đảm bảo An Toàn Thực Phẩm của Bộ Y Tế</span>
-                  <span className="text-[10px] text-[#8B7E74] font-bold">✓ Độc quyền nén nướng Quảng Trị</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          </PageTransition>
         )}
 
         {/* VIEW 4: REAL-TIME SECURE SHIPPER TRACKING */}
@@ -1654,5 +1648,6 @@ export default function App() {
       />
 
     </div>
+    </MotionConfig>
   );
 }

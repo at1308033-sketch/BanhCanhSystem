@@ -26,12 +26,14 @@ describe('AboutUs', () => {
     expect(screen.getByText(/Bảo tồn cốt cách/)).toBeInTheDocument();
   });
 
-  it('renders stats', () => {
+  it('renders real dining spaces and eatery contact instead of fake AI stat numbers', () => {
     render(<AboutUs />);
-    expect(screen.getByText('1998')).toBeInTheDocument();
-    expect(screen.getByText('20+')).toBeInTheDocument();
-    expect(screen.getByText('5.000+')).toBeInTheDocument();
-    expect(screen.getByText('15+')).toBeInTheDocument();
+    expect(screen.getByText('Không Gian Quán Gỗ Thủ Đức')).toBeInTheDocument();
+    expect(screen.getByText('Bàn A01 – A04')).toBeInTheDocument();
+    expect(screen.getByText('Bàn B01 – B04')).toBeInTheDocument();
+    expect(screen.getByText(/Phòng VIP01/)).toBeInTheDocument();
+    expect(screen.queryByText('5.000+')).not.toBeInTheDocument();
+    expect(screen.queryByText('15+')).not.toBeInTheDocument();
   });
 
   it('renders the quote', () => {
