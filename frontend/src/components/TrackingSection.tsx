@@ -13,6 +13,9 @@ interface TrackingSectionProps {
   onCancelOrder?: (orderId: string) => void;
   onConfirmReceived?: (orderId: string) => void;
   drivers?: Driver[];
+  selectedOrderId?: string | null;
+  onSelectOrder?: (orderId: string | null) => void;
+  ordersLoaded?: boolean;
 }
 
 export function TrackingSection({
@@ -24,7 +27,10 @@ export function TrackingSection({
   currentUser,
   onCancelOrder,
   onConfirmReceived,
-  drivers = []
+  drivers = [],
+  selectedOrderId = null,
+  onSelectOrder,
+  ordersLoaded = true,
 }: TrackingSectionProps) {
   const [searchId, setSearchId] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -37,53 +43,100 @@ export function TrackingSection({
 
   const prevOrderIdsRef = useRef<string[]>([]);
 
-  // Smoothly manage order selection and syncs
+  const selectOrderAndSyncUrl = (order: Order | null) => {
+    setSelectedOrder(order);
+    onSelectOrder?.(order ? order.id : null);
+  };
+
+  // Smoothly manage order selection, URL deep-link ownership guard, and account-switch cleanup
   useEffect(() => {
     const currentIds = activeOrders.map(o => o.id);
     const prevIds = prevOrderIdsRef.current;
-    
-    // Find if there's any brand new order ID that was not in prevIds
+
+    // 1. If user has no orders, immediately clear any stale selected order (prevents cross-user leakage)
+    if (activeOrders.length === 0) {
+      if (selectedOrder !== null) {
+        setSelectedOrder(null);
+      }
+      if (ordersLoaded && selectedOrderId) {
+        setErrorMsg(`Không tìm thấy đơn hàng #${selectedOrderId} hoặc đơn này không thuộc tài khoản của bạn.`);
+        onSelectOrder?.(null);
+      }
+      prevOrderIdsRef.current = currentIds;
+      return;
+    }
+
+    // 2. Respect explicit URL ?orderId=... ONLY if it belongs to current user's activeOrders
+    if (selectedOrderId) {
+      const requested = activeOrders.find(o => o.id.toLowerCase() === selectedOrderId.toLowerCase());
+      if (requested) {
+        if (
+          !selectedOrder ||
+          selectedOrder.id !== requested.id ||
+          selectedOrder.status !== requested.status ||
+          selectedOrder.deliveryProgress !== requested.deliveryProgress ||
+          selectedOrder.deliveryStage !== requested.deliveryStage ||
+          selectedOrder.paymentStatus !== requested.paymentStatus ||
+          selectedOrder.driverId !== requested.driverId
+        ) {
+          setSelectedOrder(requested);
+        }
+        setErrorMsg('');
+        prevOrderIdsRef.current = currentIds;
+        return;
+      } else if (ordersLoaded) {
+        setErrorMsg(`Đơn hàng #${selectedOrderId} không tồn tại hoặc không thuộc tài khoản của bạn.`);
+        const fallback = activeOrders.find(o => o.status !== 'completed' && o.status !== 'cancelled') || activeOrders[0];
+        setSelectedOrder(fallback);
+        onSelectOrder?.(fallback ? fallback.id : null);
+        prevOrderIdsRef.current = currentIds;
+        return;
+      }
+    }
+
+    // 3. Auto-focus brand-new order just placed by this user
     const newOrderId = currentIds.find(id => !prevIds.includes(id));
-    
-    if (newOrderId) {
-      // Auto-focus on the newly created order
+    if (newOrderId && prevIds.length > 0) {
       const newOrder = activeOrders.find(o => o.id === newOrderId);
       if (newOrder) {
-        setSelectedOrder(newOrder);
+        selectOrderAndSyncUrl(newOrder);
+        prevOrderIdsRef.current = currentIds;
+        return;
       }
-    } else if (!selectedOrder) {
-      if (activeOrders.length > 0) {
-        // Nothing is selected, find the first active order
-        const activeOrder = activeOrders.find(o => o.status !== 'completed' && o.status !== 'cancelled');
-        setSelectedOrder(activeOrder || activeOrders[0]);
-      }
-    } else {
-      // Sync selected order attributes without stealing/forcing focus
+    }
+
+    // 4. Sync existing selection — or clear/re-pick if previous selectedOrder no longer belongs to this user
+    if (selectedOrder) {
       const synced = activeOrders.find(o => o.id === selectedOrder.id);
-      if (
-        synced &&
-        (synced.status !== selectedOrder.status ||
-          synced.deliveryProgress !== selectedOrder.deliveryProgress ||
-          synced.deliveryStage !== selectedOrder.deliveryStage ||
-          synced.paymentStatus !== selectedOrder.paymentStatus ||
-          synced.driverId !== selectedOrder.driverId)
+      if (!synced) {
+        const fallback = activeOrders.find(o => o.status !== 'completed' && o.status !== 'cancelled') || activeOrders[0];
+        selectOrderAndSyncUrl(fallback || null);
+      } else if (
+        synced.status !== selectedOrder.status ||
+        synced.deliveryProgress !== selectedOrder.deliveryProgress ||
+        synced.deliveryStage !== selectedOrder.deliveryStage ||
+        synced.paymentStatus !== selectedOrder.paymentStatus ||
+        synced.driverId !== selectedOrder.driverId
       ) {
         setSelectedOrder(synced);
       }
+    } else {
+      const activeOrder = activeOrders.find(o => o.status !== 'completed' && o.status !== 'cancelled');
+      selectOrderAndSyncUrl(activeOrder || activeOrders[0]);
     }
-    
+
     prevOrderIdsRef.current = currentIds;
-  }, [activeOrders, selectedOrder]);
+  }, [activeOrders, selectedOrder, selectedOrderId, ordersLoaded]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchId.trim()) return;
     const found = activeOrders.find(o => o.id.toLowerCase() === searchId.trim().toLowerCase());
     if (found) {
-      setSelectedOrder(found);
+      selectOrderAndSyncUrl(found);
       setErrorMsg('');
     } else {
-      setErrorMsg('Không tìm thấy đơn hàng nào với mã này hoặc đơn hàng đã xong xuôi!');
+      setErrorMsg('Không tìm thấy đơn hàng nào với mã này trong tài khoản của bạn!');
     }
   };
 
@@ -171,7 +224,7 @@ export function TrackingSection({
                   {activeOrders.filter(o => o.status !== 'completed' && o.status !== 'cancelled').map((o) => (
                     <button
                       key={o.id}
-                      onClick={() => setSelectedOrder(o)}
+                      onClick={() => selectOrderAndSyncUrl(o)}
                       className={`w-full text-left p-2.5 rounded-xl border text-xs transition-all flex justify-between items-center ${
                         selectedOrder?.id === o.id
                           ? 'bg-[#F3F0E9] dark:bg-[#251A18] border-[#D97706]'
@@ -206,7 +259,7 @@ export function TrackingSection({
                   {activeOrders.filter(o => o.status === 'completed' || o.status === 'cancelled').map((o) => (
                     <button
                       key={o.id}
-                      onClick={() => setSelectedOrder(o)}
+                      onClick={() => selectOrderAndSyncUrl(o)}
                       className={`w-full text-left p-2.5 rounded-xl border text-xs transition-all flex justify-between items-center ${
                         selectedOrder?.id === o.id
                           ? 'bg-[#F3F0E9] dark:bg-[#251A18] border-[#D97706]'

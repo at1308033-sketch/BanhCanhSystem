@@ -24,10 +24,12 @@ describe('Toaster', () => {
     expect(screen.getByText('Info')).toBeInTheDocument();
   });
 
-  it('calls onClose when dismiss button clicked', () => {
+  it('calls onClose when dismiss button clicked and exposes accessible roles', () => {
     const onClose = vi.fn();
     render(<Toaster toasts={mockToasts} onClose={onClose} />);
-    const dismissButtons = screen.getAllByRole('button');
+    expect(screen.getAllByRole('status').length).toBe(2);
+    expect(screen.getAllByRole('alert').length).toBe(2);
+    const dismissButtons = screen.getAllByRole('button', { name: 'Đóng thông báo' });
     fireEvent.click(dismissButtons[0]);
     expect(onClose).toHaveBeenCalledWith('1');
   });

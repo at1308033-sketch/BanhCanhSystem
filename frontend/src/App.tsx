@@ -20,40 +20,56 @@ import { Logo } from './components/Logo';
 import { CloudDividerDecor, ShallotFlameIcon, ThermalDeliveryIcon, WoodenTableIcon, HeritageCoinSealIcon } from './components/CraftIcons';
 import { PageTransition, WoodReveal } from './components/MotionPrimitives';
 import { Toaster, Toast } from './components/Toaster';
+import { buildAppUrl, getCartStorageKey, parseAppRoute } from './utils/router';
+
+function loadStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem('banhcanh_user');
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadCartForUser(targetUser: Pick<User, 'id'> | null): CartItem[] {
+  try {
+    const raw = localStorage.getItem(getCartStorageKey(targetUser));
+    if (raw) return JSON.parse(raw) as CartItem[];
+    return [];
+  } catch {
+    return [];
+  }
+}
 
 export default function App() {
-  // Application tabs: 'home' | 'menu' | 'about' | 'tracking' | 'admin'
-  const [activeTab, setActiveTab] = useState<string>(() => localStorage.getItem('banhcanh_activeTab') || 'home');
-  useEffect(() => { localStorage.setItem('banhcanh_activeTab', activeTab); }, [activeTab]);
+  const initialRoute = useMemo(
+    () => parseAppRoute(window.location.pathname, window.location.search),
+    []
+  );
+
+  // Auth User — loaded synchronously so URL deep links (/profile?id=..., /orders?orderId=..., /admin) work on reload
+  const [user, setUser] = useState<User | null>(() => loadStoredUser());
+
+  // Application tabs: 'home' | 'menu' | 'about' | 'tracking' | 'profile' | 'admin' | 'driver'
+  const [activeTab, setActiveTab] = useState<string>(() => initialRoute.tab);
+  const [selectedTrackingOrderId, setSelectedTrackingOrderId] = useState<string | null>(
+    () => initialRoute.orderId || null
+  );
+  const [ordersLoaded, setOrdersLoaded] = useState<boolean>(false);
+  const pendingUrlGuardRef = useRef(initialRoute);
+  const isPopStateNavRef = useRef(false);
   
-  // Products, drivers, orders list
+  // Products, drivers, orders list — NEVER pre-loaded from shared localStorage across accounts
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [productOptions, setProductOptions] = useState<ProductOption[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = localStorage.getItem('banhcanh_orders');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error('Failed to parse saved orders:', e);
-      }
-    }
-    return [];
-  });
+  const [orders, setOrders] = useState<Order[]>([]);
 
-  // Đơn hàng do chính trình duyệt này tạo (dùng cho khách chưa đăng nhập) — để lọc
-  // màn hình theo dõi đơn: mỗi khách chỉ thấy đơn của mình, không thấy đơn người khác.
-  const [myOrderIds, setMyOrderIds] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem('banhcanh_my_order_ids') || '[]'); } catch { return []; }
-  });
+  // In-memory offline fallback order IDs for current session only (cleared on login/logout)
+  const [myOrderIds, setMyOrderIds] = useState<string[]>([]);
   const rememberMyOrder = (id: string) => {
-    setMyOrderIds(prev => {
-      const next = prev.includes(id) ? prev : [...prev, id];
-      localStorage.setItem('banhcanh_my_order_ids', JSON.stringify(next));
-      return next;
-    });
+    setMyOrderIds(prev => (prev.includes(id) ? prev : [...prev, id]));
   };
 
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(false);
@@ -92,7 +108,6 @@ export default function App() {
           );
 
           setIsBackendConnected(true);
-          showToast('🔌 Đã kết nối đến máy chủ API Spring Boot!', 'success', 'Cơ sở dữ liệu Live');
         } else {
           setIsBackendConnected(false);
         }
@@ -106,37 +121,66 @@ export default function App() {
     synchronizeWithBackend();
   }, []);
 
-  // Auth User
-  const [user, setUser] = useState<User | null>(null);
-
-  // Dữ liệu cần đăng nhập: chỉ tải khi đã có user đăng nhập (khách vãng lai chưa đăng nhập thì
-  // không có token, gọi chắc chắn 403 — bỏ qua hẳn thay vì gọi rồi nuốt lỗi, đỡ tốn request và
-  // đỡ nhiễu console). Tải lại mỗi khi user đăng nhập/đăng xuất.
+  // Chỉ hiển thị thông báo kết nối máy chủ API cho quản trị viên (admin / super_admin),
+  // khách hàng chỉ nhận các thông báo thao tác thông thường (đặt hàng, giỏ hàng, cảnh báo...).
+  const hasNotifiedAdminConnectRef = useRef(false);
   useEffect(() => {
-    if (!isBackendConnected || !user) return;
-    ApiService.getDrivers().then(setDrivers).catch(() => {});
-    const isStaff = user.role === 'admin' || user.role === 'super_admin' || user.role === 'driver';
-    if (isStaff) {
-      ApiService.getOrders().then(setOrders).catch(() => {});
-    } else if (/^\d+$/.test(String(user.id))) {
-      ApiService.getOrdersByUser(user.id).then(setOrders).catch(() => {});
+    const isAdmin = !!user && (user.role === 'admin' || user.role === 'super_admin');
+    if (!isAdmin) {
+      hasNotifiedAdminConnectRef.current = false;
+      return;
+    }
+    if (isBackendConnected && !hasNotifiedAdminConnectRef.current) {
+      hasNotifiedAdminConnectRef.current = true;
+      showToast('Đã kết nối máy chủ API và đồng bộ dữ liệu quản trị.', 'success', 'Kết nối hệ thống');
     }
   }, [isBackendConnected, user]);
 
-  // SECURITY: Force redirect away from admin tab if user is not admin/super_admin
+  // Dữ liệu cần đăng nhập: chỉ tải khi đã có user đăng nhập và luôn cô lập theo user.id.
+  // Khi đổi tài khoản hoặc đăng xuất, dọn sạch đơn hàng cũ ngay lập tức để không bao giờ lộ đơn user khác.
   useEffect(() => {
-    if (activeTab === 'admin' && !(user && (user.role === 'admin' || user.role === 'super_admin'))) {
-      setActiveTab('home');
+    if (!user) {
+      setOrders([]);
+      setDrivers([]);
+      setOrdersLoaded(true);
+      return;
     }
-  }, [user, activeTab]);
+    if (!isBackendConnected) {
+      setOrdersLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    setOrdersLoaded(false);
+    setOrders([]);
+    ApiService.getDrivers().then(d => { if (!cancelled) setDrivers(d); }).catch(() => {});
+    const isStaff = user.role === 'admin' || user.role === 'super_admin' || user.role === 'driver';
+    const orderPromise = isStaff
+      ? ApiService.getOrders()
+      : /^\d+$/.test(String(user.id))
+        ? ApiService.getOrdersByUser(user.id)
+        : Promise.resolve([] as Order[]);
+    orderPromise
+      .then(data => {
+        if (!cancelled) setOrders(data || []);
+      })
+      .catch(() => {
+        if (!cancelled) setOrders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isBackendConnected, user]);
 
-  // Cart State
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  // Cart State — scoped strictly per user so account switching never shares carts
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => loadCartForUser(loadStoredUser()));
   const [cartOpen, setCartOpen] = useState(false);
 
   // Payment Gateway Simulator Modal State
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState<boolean>(() => initialRoute.showConfirmation);
   const [pendingCheckoutDetails, setPendingCheckoutDetails] = useState<{
     customerName: string;
     phone: string;
@@ -223,23 +267,114 @@ export default function App() {
     }, 4000);
   };
 
-  // Load from local storage on bootstrap
+  // Load reviews from localStorage on bootstrap & clean legacy shared keys
   useEffect(() => {
-    const savedUser = localStorage.getItem('banhcanh_user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-
-    const savedCart = localStorage.getItem('banhcanh_cart');
-    if (savedCart) {
-      setCartItems(JSON.parse(savedCart));
-    }
-
+    localStorage.removeItem('banhcanh_orders');
+    localStorage.removeItem('banhcanh_my_order_ids');
+    localStorage.removeItem('banhcanh_cart');
     const savedReviews = localStorage.getItem('banhcanh_reviews');
     if (savedReviews) {
-      setReviews(JSON.parse(savedReviews));
+      try {
+        setReviews(JSON.parse(savedReviews));
+      } catch {
+        // Ignore malformed local reviews
+      }
     }
   }, []);
+
+  // Listen to browser Back / Forward navigation (popstate)
+  useEffect(() => {
+    const handlePopState = () => {
+      const parsed = parseAppRoute(window.location.pathname, window.location.search);
+      isPopStateNavRef.current = true;
+      pendingUrlGuardRef.current = parsed;
+      setShowConfirmation(parsed.showConfirmation);
+      setActiveTab(parsed.tab);
+      setSelectedTrackingOrderId(parsed.orderId || null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Route access & ownership guards (profile ?id=, checkout ?userId=, orders ?userId=, admin/driver)
+  useEffect(() => {
+    const routeCheck = pendingUrlGuardRef.current;
+    const params = new URLSearchParams(window.location.search);
+    const urlUserId = params.get('userId');
+
+    // 1. Block non-admin from /admin and non-driver from /driver
+    if (activeTab === 'admin' && !(user && (user.role === 'admin' || user.role === 'super_admin'))) {
+      setActiveTab('home');
+      return;
+    }
+    if (activeTab === 'driver' && user?.role !== 'driver') {
+      setActiveTab('home');
+      return;
+    }
+
+    // 2. Profile route guard: require login & reject viewing another user's ?id=
+    if (activeTab === 'profile') {
+      if (!user) {
+        showToast('Vui lòng đăng nhập để xem hồ sơ tài khoản của bạn.', 'warning', 'Yêu cầu đăng nhập');
+        setAuthOpen(true);
+        setActiveTab('home');
+        return;
+      }
+      if (routeCheck?.profileUserId && String(routeCheck.profileUserId) !== String(user.id)) {
+        showToast('Bạn chỉ có thể truy cập hồ sơ của chính mình.', 'warning', 'Không có quyền truy cập');
+      }
+      pendingUrlGuardRef.current = { ...routeCheck, profileUserId: undefined };
+    }
+
+    // 3. Checkout route guard: require login, own userId & non-empty cart
+    if (showConfirmation) {
+      if (!user) {
+        showToast('Vui lòng đăng nhập để tiến hành thanh toán đơn hàng.', 'warning', 'Yêu cầu đăng nhập');
+        setShowConfirmation(false);
+        setAuthOpen(true);
+        setActiveTab('menu');
+        return;
+      }
+      if (routeCheck?.checkoutUserId && String(routeCheck.checkoutUserId) !== String(user.id)) {
+        showToast('Phiên thanh toán này thuộc tài khoản khác và đã bị chặn.', 'warning', 'Bảo mật phiên');
+        setShowConfirmation(false);
+        setActiveTab('menu');
+        pendingUrlGuardRef.current = { ...routeCheck, checkoutUserId: undefined };
+        return;
+      }
+      if (cartItems.length === 0) {
+        setShowConfirmation(false);
+        setActiveTab('menu');
+        return;
+      }
+      pendingUrlGuardRef.current = { ...routeCheck, checkoutUserId: undefined };
+    }
+
+    // 4. Orders route guard: block foreign ?userId= in query string
+    if (activeTab === 'tracking' && user && urlUserId && String(urlUserId) !== String(user.id)) {
+      showToast('Bạn chỉ có thể theo dõi đơn hàng thuộc tài khoản của mình.', 'warning', 'Bảo mật đơn hàng');
+      setSelectedTrackingOrderId(null);
+    }
+  }, [activeTab, showConfirmation, user, cartItems.length]);
+
+  // Synchronize canonical URL with current view, user ID, and selected order ID
+  useEffect(() => {
+    const targetUrl = buildAppUrl({
+      tab: activeTab,
+      showConfirmation,
+      user,
+      selectedOrderId: activeTab === 'tracking' ? selectedTrackingOrderId : null,
+    });
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== targetUrl) {
+      if (isPopStateNavRef.current) {
+        window.history.replaceState(null, '', targetUrl);
+      } else {
+        window.history.pushState(null, '', targetUrl);
+      }
+    }
+    isPopStateNavRef.current = false;
+  }, [activeTab, showConfirmation, user, selectedTrackingOrderId]);
 
   // Automated background progress simulation for 'shipping' orders.
   // Chỉ chạy ở chế độ demo offline — khi có backend, tiến trình do admin cập nhật và
@@ -346,16 +481,48 @@ export default function App() {
     }
   };
 
-  // Sync state modifications helper
-  const saveCart = (items: CartItem[]) => {
+  // Sync state modifications helper (strictly scoped per user)
+  const saveCart = (items: CartItem[], targetUser: Pick<User, 'id'> | null = user) => {
     setCartItems(items);
-    localStorage.setItem('banhcanh_cart', JSON.stringify(items));
+    localStorage.setItem(getCartStorageKey(targetUser), JSON.stringify(items));
+    localStorage.removeItem('banhcanh_cart');
   };
 
   const handleLoginSuccess = (loggedInUser: { id: string; username: string; email: string; role: string; fullName?: string; phone?: string; address?: string; avatarUrl?: string; isActive?: boolean }) => {
     const userData: User = { ...loggedInUser, role: loggedInUser.role as User['role'], fullName: loggedInUser.fullName, phone: loggedInUser.phone, address: loggedInUser.address, avatarUrl: loggedInUser.avatarUrl, isActive: loggedInUser.isActive ?? true };
+
+    // Immediately isolate previous session state so no orders/chat/checkout bleed into the new account
+    setOrders([]);
+    setMyOrderIds([]);
+    setChatHistory({});
+    setPendingCheckoutDetails(null);
+    setPaymentOpen(false);
+    setShowConfirmation(false);
+    setSelectedTrackingOrderId(null);
+    setOrdersLoaded(false);
+    localStorage.removeItem('banhcanh_orders');
+    localStorage.removeItem('banhcanh_my_order_ids');
+    localStorage.removeItem('banhcanh_cart');
+
+    // Load this user's own cart; carry over items added right before login as guest, then wipe guest cart
+    const userCart = loadCartForUser(userData);
+    const guestCart = loadCartForUser(null);
+    if (guestCart.length > 0) {
+      const mergedCart = [...userCart, ...guestCart];
+      localStorage.removeItem(getCartStorageKey(null));
+      saveCart(mergedCart, userData);
+    } else {
+      setCartItems(userCart);
+    }
+
     setUser(userData);
     localStorage.setItem('banhcanh_user', JSON.stringify(userData));
+
+    if (userData.role === 'admin' || userData.role === 'super_admin') {
+      setActiveTab('admin');
+    } else if (userData.role === 'driver') {
+      setActiveTab('driver');
+    }
   };
 
   const handleUpdateUser = (updates: Partial<User>) => {
@@ -408,9 +575,21 @@ export default function App() {
   const handleLogout = () => {
     setUser(null);
     localStorage.removeItem('banhcanh_user');
+    localStorage.removeItem('banhcanh_orders');
+    localStorage.removeItem('banhcanh_my_order_ids');
+    localStorage.removeItem('banhcanh_cart');
+    localStorage.removeItem('banhcanh_activeTab');
     clearAuthToken();
     setDrivers([]);
     setOrders([]);
+    setMyOrderIds([]);
+    setCartItems([]);
+    setChatHistory({});
+    setPendingCheckoutDetails(null);
+    setSelectedTrackingOrderId(null);
+    setShowConfirmation(false);
+    setPaymentOpen(false);
+    setCartOpen(false);
     setActiveTab('home');
   };
 
@@ -463,7 +642,8 @@ export default function App() {
       } else {
         updated = [...prevCartItems, { product, quantity: 1, noodleType: noodleType || undefined, notes: trimmedNotes, toppings: itemToppings.length > 0 ? itemToppings : undefined, selectedOptions: itemOptions.length > 0 ? itemOptions : undefined }];
       }
-      localStorage.setItem('banhcanh_cart', JSON.stringify(updated));
+      localStorage.setItem(getCartStorageKey(user), JSON.stringify(updated));
+      localStorage.removeItem('banhcanh_cart');
       return updated;
     });
 
@@ -490,6 +670,12 @@ export default function App() {
   // Open order confirmation page
   const handleOpenConfirmation = () => {
     if (cartItems.length === 0) return;
+    if (!user) {
+      setCartOpen(false);
+      setAuthOpen(true);
+      showToast('Vui lòng đăng nhập để đặt hàng và theo dõi đơn của riêng bạn.', 'info', 'Đăng nhập để đặt món');
+      return;
+    }
     setShowConfirmation(true);
     setCartOpen(false);
   };
@@ -657,8 +843,9 @@ export default function App() {
       saveCart([]);
       setPendingCheckoutDetails(null);
       setPaymentOpen(false);
+      setSelectedTrackingOrderId(existingOrderId);
       setActiveTab('tracking');
-      showToast(`Đặt hàng thành công! Mã đơn của bạn là ${existingOrderId}.`, 'success', 'Đặt hàng thành công 🍲');
+      showToast(`Đặt hàng thành công! Mã đơn của bạn là #${existingOrderId}.`, 'success', 'Đặt hàng thành công');
       return;
     }
 
@@ -701,14 +888,13 @@ export default function App() {
     if (isBackendConnected) {
       try {
         savedOrder = await ApiService.createOrder(orderPayload);
-        showToast(`Đặt hàng thành công! Đơn hàng đã được đồng bộ lên máy chủ.`, 'success', 'Cổng API Live 🔌');
       } catch (err: any) {
         if (err?.status && err.status >= 400 && err.status < 500) {
           showToast(err.message || 'Đơn hàng không hợp lệ, vui lòng kiểm tra lại.', 'error', 'Không thể đặt hàng');
           return;
         }
         console.error('Không thể lưu lên Spring Boot Backend, lưu offline thay thế:', err);
-        showToast('Kết nối Spring Boot bị gián đoạn. Đang lưu đơn hàng ở chế độ offline tạm thời!', 'warning');
+        showToast('Đường truyền đang tạm gián đoạn. Hệ thống đã lưu tạm đơn hàng của bạn, vui lòng thử lại sau ít phút.', 'warning', 'Kết nối tạm gián đoạn');
         savedOrder = {
           ...orderPayload,
           tableId: orderPayload.tableId ?? undefined,
@@ -741,9 +927,10 @@ export default function App() {
     setPendingCheckoutDetails(null);
     setPaymentOpen(false);
 
-    // Switch view to Tracking order screen directly
+    // Switch view to Tracking order screen directly with canonical /orders?userId=...&orderId=... URL
+    setSelectedTrackingOrderId(savedOrder.id);
     setActiveTab('tracking');
-    showToast(`Đặt hàng thành công! Mã đơn của bạn là ${savedOrder.id}.`, 'success', 'Đặt hàng thành công 🍲');
+    showToast(`Đặt hàng thành công! Mã đơn của bạn là #${savedOrder.id}.`, 'success', 'Đặt hàng thành công');
   };
 
   // Admin and driver operations
@@ -851,7 +1038,7 @@ export default function App() {
       return o;
     }));
 
-    showToast(`Shipper ${driver.name} đã nhận đơn hàng ${orderId}!`, 'info', 'Đã phân công Shipper 🛵');
+    showToast(`Shipper ${driver.name} đã nhận đơn hàng #${orderId}.`, 'info', 'Đã phân công tài xế');
   };
 
   const handleCreateDriver = async (name: string, phone: string, vehicle: string) => {
@@ -964,7 +1151,7 @@ export default function App() {
   const handleConfirmReceived = async (orderId: string) => {
     await handleUpdateOrderStatus(orderId, 'completed');
     await refreshUserProfile();
-    showToast('Cảm ơn bạn đã xác nhận nhận hàng! Chúc ngon miệng 🍲', 'success', 'Hoàn tất đơn hàng');
+    showToast('Cảm ơn bạn đã xác nhận nhận hàng! Chúc bạn ngon miệng.', 'success', 'Hoàn tất đơn hàng');
   };
 
   const filteredProducts = useMemo(() => {
@@ -1006,12 +1193,15 @@ export default function App() {
     [cartItems]
   );
 
-  // Mỗi khách chỉ thấy đơn của chính mình: theo userId (đã đăng nhập) hoặc theo danh
-  // sách đơn đã tạo trên trình duyệt này (khách vãng lai). Admin thấy tất cả.
+  // Cô lập tuyệt đối đơn hàng theo tài khoản đang đăng nhập — không bao giờ gộp myOrderIds của user khác.
   const myOrders = useMemo(() => {
-    if (user && (user.role === 'admin' || user.role === 'super_admin')) return orders;
-    const uid = user?.id && /^\d+$/.test(String(user.id)) ? Number(user.id) : undefined;
-    return orders.filter(o => (uid !== undefined && o.userId === uid) || myOrderIds.includes(o.id));
+    if (!user) return [];
+    if (user.role === 'admin' || user.role === 'super_admin') return orders;
+    if (/^\d+$/.test(String(user.id))) {
+      const uid = Number(user.id);
+      return orders.filter(o => o.userId === uid);
+    }
+    return orders.filter(o => myOrderIds.includes(o.id));
   }, [orders, user, myOrderIds]);
 
   const ordersRef = useRef<Order[]>(orders);
@@ -1189,6 +1379,11 @@ export default function App() {
     );
   }
 
+  const handleNavigateTab = (tab: string) => {
+    setShowConfirmation(false);
+    setActiveTab(tab);
+  };
+
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen surface-parchment text-[#3B2518] dark:text-[#EADBC7] transition-colors duration-300 font-sans flex flex-col antialiased">
@@ -1200,7 +1395,7 @@ export default function App() {
         cartCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
         onOpenCart={() => setCartOpen(true)}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleNavigateTab}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(prev => !prev)}
       />
@@ -1506,6 +1701,9 @@ export default function App() {
                 onCancelOrder={(orderId) => handleUpdateOrderStatus(orderId, 'cancelled')}
                 onConfirmReceived={handleConfirmReceived}
                 drivers={drivers}
+                selectedOrderId={selectedTrackingOrderId}
+                onSelectOrder={(orderId) => setSelectedTrackingOrderId(orderId)}
+                ordersLoaded={ordersLoaded}
               />
             ) : (
               <div className="w-full py-14">
@@ -1587,12 +1785,12 @@ export default function App() {
           </div>
           
           <div className="md:col-span-6 flex flex-wrap justify-center md:justify-end gap-6 text-xs font-semibold text-[#FAF3E6]">
-            <button type="button" onClick={() => setActiveTab('home')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Trang Chủ</button>
-            <button type="button" onClick={() => setActiveTab('menu')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Thực Đơn</button>
-            <button type="button" onClick={() => setActiveTab('about')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Về Chúng Tôi</button>
-            <button type="button" onClick={() => setActiveTab('tracking')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Theo Dõi Đơn Hàng</button>
+            <button type="button" onClick={() => handleNavigateTab('home')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Trang Chủ</button>
+            <button type="button" onClick={() => handleNavigateTab('menu')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Thực Đơn</button>
+            <button type="button" onClick={() => handleNavigateTab('about')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Về Chúng Tôi</button>
+            <button type="button" onClick={() => handleNavigateTab('tracking')} className="hover:text-[#E3B463] py-1 cursor-pointer transition-colors">Theo Dõi Đơn Hàng</button>
             {user && (user.role === 'admin' || user.role === 'super_admin') && (
-              <button type="button" onClick={() => setActiveTab('admin')} className="text-[#E3B463] hover:underline py-1 cursor-pointer">
+              <button type="button" onClick={() => handleNavigateTab('admin')} className="text-[#E3B463] hover:underline py-1 cursor-pointer">
                 Quản Lý
               </button>
             )}

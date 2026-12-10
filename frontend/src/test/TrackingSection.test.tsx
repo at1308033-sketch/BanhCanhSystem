@@ -234,4 +234,28 @@ describe('TrackingSection', () => {
     rerender(<TrackingSection {...baseProps} activeOrders={[pickupOrder]} />);
     expect(screen.queryByTestId('map-component')).not.toBeInTheDocument();
   });
+
+  it('clears stale selected order when switching to a user with no orders', () => {
+    const { rerender } = render(<TrackingSection {...baseProps} activeOrders={[baseOrder]} />);
+    expect(screen.getByText(/Theo dõi mã đơn/)).toBeInTheDocument();
+
+    rerender(<TrackingSection {...baseProps} activeOrders={[]} />);
+    expect(screen.queryByText(/Theo dõi mã đơn/)).not.toBeInTheDocument();
+    expect(screen.getByText('Vui lòng chọn hoặc đặt một đơn')).toBeInTheDocument();
+  });
+
+  it('blocks viewing a foreign selectedOrderId from URL and clears it via onSelectOrder', () => {
+    const onSelectOrder = vi.fn();
+    render(
+      <TrackingSection
+        {...baseProps}
+        activeOrders={[baseOrder]}
+        selectedOrderId="DH-FOREIGN-999"
+        onSelectOrder={onSelectOrder}
+        ordersLoaded={true}
+      />
+    );
+    expect(screen.getByText(/DH-FOREIGN-999/)).toBeInTheDocument();
+    expect(onSelectOrder).toHaveBeenCalledWith('DH-001');
+  });
 });
