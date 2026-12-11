@@ -1874,7 +1874,7 @@ export function AdminDashboard({
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setViewingOrderDetail(null)}>
             <div className="bg-[#FAF8F5] dark:bg-[#211715] rounded-3xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto shadow-2xl border border-[#E5E1D8] dark:border-[#2D2321]" onClick={e => e.stopPropagation()}>
               <div className="sticky top-0 bg-[#FAF8F5] dark:bg-[#211715] z-10 flex justify-between items-center p-5 border-b border-[#E5E1D8] dark:border-[#2D2321]">
-                <h3 className="font-serif text-lg font-bold text-[#2D241E] dark:text-[#FAF8F5]">📋 Chi Tiết Đơn Hàng #{viewingOrderDetail.id}</h3>
+                <h3 className="font-serif text-lg font-bold text-[#2D241E] dark:text-[#FAF8F5]">📋 Chi Tiết Đơn Hàng <span className="font-mono text-base">#{viewingOrderDetail.id}</span></h3>
                 <button onClick={() => setViewingOrderDetail(null)} className="text-[#8B7E74] hover:text-[#E74C3C] text-xl cursor-pointer">✕</button>
               </div>
               <div className="p-5 space-y-4 text-xs text-[#3E2F26] dark:text-[#EAE3D2]">
@@ -3236,7 +3236,7 @@ export function AdminDashboard({
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B463] flex items-center gap-1.5">
                     <Wallet className="w-3.5 h-3.5" /> Doanh thu thực thu
                   </p>
-                  <p className="font-serif text-2xl sm:text-3xl font-black text-[#FAF3E6] mt-1.5">
+                  <p className="font-sans tabular-nums text-2xl sm:text-3xl font-black text-[#FAF3E6] mt-1.5">
                     {completedRevenue.toLocaleString('vi-VN')}đ
                   </p>
                   <p className="text-[11px] text-[#DFCBB2]/85 mt-1">
@@ -4086,7 +4086,7 @@ export function AdminDashboard({
                 <div className="flex items-center justify-between">
                   <h4 className="font-serif font-bold text-sm text-[#FAF8F5]">
                     {selectedUser ? (
-                      <span>🔧 Thao Tác: <span className="text-amber-400">{selectedUser.username}</span></span>
+                      <span>🔧 Thao Tác: <span className="font-sans text-amber-400">{selectedUser.username}</span></span>
                     ) : '🔧 Bảng Chức Năng'}
                   </h4>
                   {selectedUser && (

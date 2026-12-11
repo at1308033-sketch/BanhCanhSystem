@@ -178,7 +178,7 @@ export function AboutUs() {
                     <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{space.zone}</span>
                   </div>
-                  <p className="font-serif text-base font-bold text-[#FAF3E6] mt-1">{space.tables}</p>
+                  <p className="font-sans text-base font-bold tracking-tight text-[#FAF3E6] mt-1">{space.tables}</p>
                   <p className="text-xs text-[#DFCBB2]/80 mt-1 leading-relaxed">{space.desc}</p>
                 </div>
               ))}

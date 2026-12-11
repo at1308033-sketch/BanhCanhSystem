@@ -107,7 +107,7 @@ export function PaymentModal({
           <div className="p-6 text-center space-y-4">
             <div className="p-3.5 bg-[#F4EBDC] dark:bg-[#150C08] rounded-lg border border-[#DECBA9] dark:border-[#3A2419]">
               <p className="text-xs text-[#5C4332] dark:text-[#C8B49D]">
-                Thanh toán khi nhận hàng — <strong className="text-[#9A5B13] dark:text-[#E3B463] font-serif text-base">{orderDetails.totalAmount.toLocaleString('vi-VN')}đ</strong>
+                Thanh toán khi nhận hàng — <strong className="text-[#9A5B13] dark:text-[#E3B463] font-sans tabular-nums font-extrabold text-base">{orderDetails.totalAmount.toLocaleString('vi-VN')}đ</strong>
               </p>
               <p className="text-[11px] text-[#6B5440] dark:text-[#BFA88F] mt-1">
                 {orderDetails.customerName} • {orderDetails.phone}
@@ -160,7 +160,7 @@ export function PaymentModal({
         <div className="p-6 text-center space-y-4">
           <div className="bg-[#F4EBDC] dark:bg-[#150C08] py-3 px-4 rounded-lg border border-[#DECBA9] dark:border-[#3A2419]">
             <p className="text-[11px] uppercase tracking-wider font-mono text-[#6B5440] dark:text-[#BFA88F]">Số tiền cần thanh toán</p>
-            <p className="text-2xl font-serif font-black text-[#A82A1D] dark:text-[#E3B463] mt-0.5">
+            <p className="text-2xl font-sans tabular-nums font-black text-[#A82A1D] dark:text-[#E3B463] mt-0.5">
               {orderDetails.totalAmount.toLocaleString('vi-VN')}đ
             </p>
           </div>
