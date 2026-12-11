@@ -221,19 +221,40 @@ public class DriverController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    private boolean isDriverOwner(Long driverId, AuthenticatedUser principal) {
+        if (driverId == null || principal == null) return false;
+        return driverRepository.findById(driverId)
+                .map(d -> principal.userId().equals(d.getUserId()))
+                .orElse(false);
+    }
+
     @GetMapping("/{id}/trips")
-    public ResponseEntity<?> getTrips(@PathVariable String id) {
+    public ResponseEntity<?> getTrips(@PathVariable String id,
+                                      @AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Yêu cầu đăng nhập"));
+        }
         Long longId;
         try { longId = Long.parseLong(id); }
         catch (NumberFormatException e) { return ResponseEntity.badRequest().body(Map.of("error", "ID không hợp lệ")); }
+        if (!principal.isAdmin() && !isDriverOwner(longId, principal)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem chuyến giao của tài xế này"));
+        }
         return ResponseEntity.ok(tripRepository.findByDriverIdOrderByCreatedAtDesc(longId));
     }
 
     @GetMapping("/{id}/stats")
-    public ResponseEntity<?> getStats(@PathVariable String id) {
+    public ResponseEntity<?> getStats(@PathVariable String id,
+                                      @AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Yêu cầu đăng nhập"));
+        }
         Long longId;
         try { longId = Long.parseLong(id); }
         catch (NumberFormatException e) { return ResponseEntity.badRequest().body(Map.of("error", "ID không hợp lệ")); }
+        if (!principal.isAdmin() && !isDriverOwner(longId, principal)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem thống kê của tài xế này"));
+        }
         return driverRepository.findById(longId).map(driver -> {
             List<DeliveryTrip> trips = tripRepository.findByDriverIdOrderByCreatedAtDesc(longId);
             long activeTrips = trips.stream().filter(t -> !"delivered".equals(t.getStatus()) && !"cancelled".equals(t.getStatus())).count();

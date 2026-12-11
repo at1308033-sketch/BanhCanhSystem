@@ -56,16 +56,24 @@ public class RoleController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    private static final Set<String> PROTECTED_SYSTEM_ROLES = Set.of(
+            "ROLE_SUPER_ADMIN", "ROLE_ADMIN", "ROLE_DRIVER", "ROLE_CUSTOMER");
+
     @DeleteMapping("/roles/{id}")
     public ResponseEntity<?> deleteRole(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser principal) {
         if (principal == null || !principal.isSuperAdmin()) {
             return ResponseEntity.status(403).body(Map.of("error", "Chỉ Super Admin mới được xoá vai trò"));
         }
-        if (roleRepository.existsById(id)) {
-            roleRepository.deleteById(id);
-            return ResponseEntity.ok().build();
+        Optional<Role> roleOpt = roleRepository.findById(id);
+        if (roleOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.notFound().build();
+        String rn = roleOpt.get().getName() != null ? roleOpt.get().getName().toUpperCase() : "";
+        if (PROTECTED_SYSTEM_ROLES.contains(rn)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Không thể xoá vai trò hệ thống mặc định: " + rn));
+        }
+        roleRepository.deleteById(id);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/roles/{id}/permissions")
@@ -155,6 +163,12 @@ public class RoleController {
         if (principal == null || !principal.isSuperAdmin()) {
             return ResponseEntity.status(403).body(Map.of("error", "Chỉ Super Admin mới được thu hồi quyền"));
         }
+        if (principal.userId().equals(userId)) {
+            Optional<Role> roleOpt = roleRepository.findById(roleId);
+            if (roleOpt.isPresent() && "ROLE_SUPER_ADMIN".equalsIgnoreCase(roleOpt.get().getName())) {
+                return ResponseEntity.status(403).body(Map.of("error", "Không thể tự thu hồi quyền Super Admin của chính mình"));
+            }
+        }
         userRoleRepository.deleteByUserIdAndRoleId(userId, roleId);
         syncUserRoleField(userId);
         return ResponseEntity.ok().build();
@@ -180,6 +194,7 @@ public class RoleController {
             }
         }
         user.setRole(highestRole);
+        user.bumpTokenVersion();
         user.setUpdatedAt(java.time.LocalDateTime.now());
         userRepository.save(user);
     }

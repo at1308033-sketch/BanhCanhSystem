@@ -37,6 +37,8 @@ export function clearAuthToken(): void {
  * token is on hand. Every backend call in this file goes through this so login/logout is the
  * only place that needs to touch the token.
  */
+export const SESSION_INVALID_EVENT = 'banhcanh:session-invalid';
+
 async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const token = getAuthToken();
   if (!token) return fetch(input, init);
@@ -45,6 +47,9 @@ async function apiFetch(input: string, init: RequestInit = {}): Promise<Response
   const res = await fetch(input, { ...init, headers });
   if (res.status === 401 && !input.includes('/auth/login')) {
     clearAuthToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(SESSION_INVALID_EVENT));
+    }
   }
   return res;
 }
@@ -426,6 +431,16 @@ export const ApiService = {
     if (!res.ok) {
       const errText = await res.text();
       throw new Error(errText || 'Tên đăng nhập hoặc mật khẩu sai');
+    }
+    return res.json();
+  },
+
+  async getMe(): Promise<any> {
+    const res = await apiFetch(`${getApiBaseUrl()}/auth/me`);
+    if (!res.ok) {
+      const err = new Error('Phiên đăng nhập không hợp lệ') as Error & { status?: number };
+      err.status = res.status;
+      throw err;
     }
     return res.json();
   },

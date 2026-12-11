@@ -67,7 +67,7 @@ public class SecurityConfig {
                         // ==== PUBLIC endpoints ====
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/forgot-password",
-                                "/api/auth/reset-password")
+                                "/api/auth/reset-password", "/api/auth/me")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products/**", "/api/categories/**", "/api/promotions", "/api/promotions/*",

@@ -39,6 +39,38 @@ public class UserController {
         return principal != null && (principal.isAdmin() || principal.userId().equals(targetId));
     }
 
+    /** Resolve target user's highest effective role from both User.role and active user_roles. */
+    private String resolveEffectiveRole(User target) {
+        String highest = target.getRole() != null ? target.getRole().toLowerCase() : "customer";
+        if ("super_admin".equals(highest)) {
+            return "super_admin";
+        }
+        List<UserRole> userRoles = userRoleRepository.findByUserId(target.getId());
+        for (UserRole ur : userRoles) {
+            Optional<Role> rOpt = roleRepository.findById(ur.getRoleId());
+            if (rOpt.isPresent() && Boolean.TRUE.equals(rOpt.get().getIsActive()) && rOpt.get().getName() != null) {
+                String rn = rOpt.get().getName().toUpperCase();
+                if (rn.startsWith("ROLE_")) rn = rn.substring(5);
+                if ("SUPER_ADMIN".equals(rn)) return "super_admin";
+                if ("ADMIN".equals(rn)) highest = "admin";
+                else if ("DRIVER".equals(rn) && !"admin".equals(highest)) highest = "driver";
+            }
+        }
+        return highest;
+    }
+
+    private boolean canAdminManageTarget(AuthenticatedUser principal, User target) {
+        if (principal == null) return false;
+        String targetRole = resolveEffectiveRole(target);
+        if ("super_admin".equals(targetRole)) {
+            return principal.isSuperAdmin();
+        }
+        if ("admin".equals(targetRole)) {
+            return principal.isSuperAdmin() || principal.userId().equals(target.getId());
+        }
+        return principal.isAdmin() || principal.userId().equals(target.getId());
+    }
+
     @GetMapping
     public List<User> getAllUsers(@AuthenticationPrincipal AuthenticatedUser principal) {
         List<User> allUsers = userRepository.findAll();
@@ -73,8 +105,8 @@ public class UserController {
             return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền sửa tài khoản này"));
         }
         return userRepository.findById(id).map(user -> {
-            if ("super_admin".equals(user.getRole()) && principal != null && !principal.isSuperAdmin()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền sửa tài khoản này"));
+            if (!canAdminManageTarget(principal, user)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền sửa tài khoản quản trị này"));
             }
             String newEmail = updated.getEmail();
             if (newEmail != null && !newEmail.equals(user.getEmail())) {
@@ -100,17 +132,18 @@ public class UserController {
         }
         String oldPassword = body.get("oldPassword");
         String newPassword = body.get("newPassword");
-        if (oldPassword == null || newPassword == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng nhập mật khẩu cũ và mới"));
+        if (oldPassword == null || newPassword == null || newPassword.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng nhập mật khẩu cũ và mật khẩu mới (tối thiểu 6 ký tự)"));
         }
         return userRepository.findById(id).map(user -> {
-            if ("super_admin".equals(user.getRole()) && principal != null && !principal.isSuperAdmin()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền đổi mật khẩu tài khoản này"));
+            if (!canAdminManageTarget(principal, user)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền đổi mật khẩu tài khoản quản trị này"));
             }
             if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Mật khẩu cũ không đúng"));
             }
             user.setPassword(passwordEncoder.encode(newPassword));
+            user.bumpTokenVersion();
             user.setUpdatedAt(LocalDateTime.now());
             userRepository.save(user);
             return ResponseEntity.ok(Map.of("message", "Đã đổi mật khẩu thành công"));
@@ -119,11 +152,22 @@ public class UserController {
 
     // === Admin operations ===
 
+    @Transactional
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null || !principal.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xoá tài khoản"));
+        }
+        if (principal.userId().equals(id)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Không thể tự xoá tài khoản của chính mình"));
+        }
         return userRepository.findById(id).map(user -> {
-            if ("super_admin".equals(user.getRole()) && principal != null && !principal.isSuperAdmin()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xoá tài khoản Super Admin"));
+            String targetRole = resolveEffectiveRole(user);
+            if ("super_admin".equals(targetRole)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Không thể xoá tài khoản Super Admin"));
+            }
+            if ("admin".equals(targetRole) && !principal.isSuperAdmin()) {
+                return ResponseEntity.status(403).body(Map.of("error", "Chỉ Super Admin mới có quyền xoá tài khoản Admin"));
             }
             userRoleRepository.deleteByUserId(id);
             userRepository.delete(user);
@@ -142,9 +186,13 @@ public class UserController {
         if (newRole == null || (!newRole.equals("customer") && !newRole.equals("driver") && !newRole.equals("admin") && !newRole.equals("super_admin"))) {
             return ResponseEntity.badRequest().body(Map.of("error", "Vai trò không hợp lệ. Chấp nhận: customer, driver, admin, super_admin"));
         }
+        if (principal.userId().equals(id) && !"super_admin".equals(newRole)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Không thể tự hạ quyền tài khoản Super Admin của chính mình"));
+        }
         return userRepository.findById(id).map(user -> {
-            // Update User.role String field
+            // Update User.role String field & revoke existing tokens so new role takes effect immediately
             user.setRole(newRole);
+            user.bumpTokenVersion();
             user.setUpdatedAt(LocalDateTime.now());
             userRepository.save(user);
 
@@ -175,11 +223,25 @@ public class UserController {
 
     @PutMapping("/{id}/toggle-active")
     public ResponseEntity<?> toggleUserActive(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null || !principal.isAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền khoá/mở tài khoản"));
+        }
+        if (principal.userId().equals(id)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Không thể tự khoá tài khoản của chính mình"));
+        }
         return userRepository.findById(id).map(user -> {
-            if ("super_admin".equals(user.getRole()) && principal != null && !principal.isSuperAdmin()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền khoá tài khoản Super Admin"));
+            String targetRole = resolveEffectiveRole(user);
+            if ("super_admin".equals(targetRole)) {
+                return ResponseEntity.status(403).body(Map.of("error", "Không thể khoá tài khoản Super Admin"));
             }
-            user.setIsActive(!Boolean.TRUE.equals(user.getIsActive()));
+            if ("admin".equals(targetRole) && !principal.isSuperAdmin()) {
+                return ResponseEntity.status(403).body(Map.of("error", "Chỉ Super Admin mới có quyền khoá/mở tài khoản Admin"));
+            }
+            boolean nextActive = !Boolean.TRUE.equals(user.getIsActive());
+            user.setIsActive(nextActive);
+            if (!nextActive) {
+                user.bumpTokenVersion();
+            }
             user.setUpdatedAt(LocalDateTime.now());
             userRepository.save(user);
             return ResponseEntity.ok(Map.of("isActive", user.getIsActive()));
@@ -198,6 +260,7 @@ public class UserController {
         }
         return userRepository.findById(id).map(user -> {
             user.setPassword(passwordEncoder.encode(newPassword));
+            user.bumpTokenVersion();
             user.setUpdatedAt(LocalDateTime.now());
             userRepository.save(user);
             return ResponseEntity.ok(Map.of("message", "Đã đặt lại mật khẩu thành công"));

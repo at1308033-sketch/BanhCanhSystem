@@ -39,18 +39,46 @@ public class DeliveryTripController {
     }
 
     @GetMapping("/driver/{driverId}")
-    public List<DeliveryTrip> getByDriver(@PathVariable String driverId) {
+    public ResponseEntity<?> getByDriver(@PathVariable String driverId,
+                                         @AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Yêu cầu đăng nhập"));
+        }
         Long longId;
-        try { longId = Long.parseLong(driverId); return repo.findByDriverIdOrderByCreatedAtDesc(longId); }
-        catch (NumberFormatException e) { return List.of(); }
+        try { longId = Long.parseLong(driverId); }
+        catch (NumberFormatException e) { return ResponseEntity.badRequest().body(Map.of("error", "ID không hợp lệ")); }
+        if (!principal.isAdmin() && !isDriverOwner(longId, principal)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem chuyến giao của tài xế này"));
+        }
+        return ResponseEntity.ok(repo.findByDriverIdOrderByCreatedAtDesc(longId));
     }
 
     @GetMapping("/order/{orderId}")
-    public ResponseEntity<?> getByOrder(@PathVariable String orderId) {
+    public ResponseEntity<?> getByOrder(@PathVariable String orderId,
+                                        @AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Yêu cầu đăng nhập"));
+        }
         Long longId;
         try { longId = Long.parseLong(orderId); }
         catch (NumberFormatException e) { return ResponseEntity.badRequest().body(Map.of("error", "ID không hợp lệ")); }
+        Order order = orderRepository.findById(longId).orElse(null);
+        if (order == null) {
+            return ResponseEntity.notFound().build();
+        }
+        boolean isOwner = order.getUserId() != null && order.getUserId().equals(principal.userId());
+        boolean isAssigned = order.getDriverId() != null && isDriverOwner(order.getDriverId(), principal);
+        if (!principal.isAdmin() && !isOwner && !isAssigned) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem chuyến giao của đơn hàng này"));
+        }
         return ResponseEntity.ok(repo.findByOrderId(longId));
+    }
+
+    private boolean isDriverOwner(Long driverId, AuthenticatedUser principal) {
+        if (driverId == null || principal == null) return false;
+        return driverRepository.findById(driverId)
+                .map(d -> principal.userId().equals(d.getUserId()))
+                .orElse(false);
     }
 
     @PostMapping

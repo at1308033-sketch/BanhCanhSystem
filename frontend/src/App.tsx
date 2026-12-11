@@ -13,7 +13,7 @@ import { DriverDashboard } from './components/DriverDashboard';
 import { AuthModal } from './components/AuthModal';
 
 import { Product, CartItem, User, Order, Driver, OrderStatus, ProductReview, OrderItem, ProductOption, Promotion, Category } from './types';
-import { ApiService, clearAuthToken, getAuthToken } from './services/api';
+import { ApiService, SESSION_INVALID_EVENT, clearAuthToken, getAuthToken } from './services/api';
 import { Sparkles, Utensils, MessageCircle, Heart, Info, Clock, CheckCircle2, ShoppingCart, Search, X, MapPin, Phone, Lock } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { Logo } from './components/Logo';
@@ -592,6 +592,45 @@ export default function App() {
     setCartOpen(false);
     setActiveTab('home');
   };
+
+  // Tự động đăng xuất tức thì nếu máy chủ trả 401 (tài khoản bị xoá, khoá, đổi quyền hoặc thu hồi mật khẩu).
+  useEffect(() => {
+    const onSessionInvalid = () => {
+      if (!localStorage.getItem('banhcanh_user')) return;
+      handleLogout();
+      setAuthOpen(true);
+      showToast(
+        'Phiên đăng nhập đã hết hiệu lực hoặc tài khoản đã bị vô hiệu hóa. Vui lòng đăng nhập lại.',
+        'warning',
+        'Phiên đăng nhập hết hạn'
+      );
+    };
+    window.addEventListener(SESSION_INVALID_EVENT, onSessionInvalid);
+    return () => window.removeEventListener(SESSION_INVALID_EVENT, onSessionInvalid);
+  }, []);
+
+  // Kiểm tra phiên sống với /api/auth/me khi kết nối backend và định kỳ mỗi 30 giây
+  useEffect(() => {
+    if (!isBackendConnected || !user || !getAuthToken()) return;
+    let cancelled = false;
+    const verifySession = async () => {
+      try {
+        const live = await ApiService.getMe();
+        if (cancelled || !live) return;
+        if (live.role && live.role !== user.role) {
+          handleUpdateUser({ role: live.role });
+        }
+      } catch {
+        // 401 triggers SESSION_INVALID_EVENT -> automatic immediate logout
+      }
+    };
+    verifySession();
+    const timer = setInterval(verifySession, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isBackendConnected, user?.id]);
 
   // Phát hiện phiên quản trị/tài xế "cũ" còn trong localStorage nhưng KHÔNG có JWT token
   // (ví dụ đăng nhập bằng lối tắt mock offline, hoặc token đã bị xoá) trong khi backend vẫn
@@ -1322,6 +1361,7 @@ export default function App() {
               products={products}
               isBackendConnected={isBackendConnected}
               userRole={user.role}
+              currentUserId={user.id}
               onUpdateOrderStatus={handleUpdateOrderStatus}
               onCreateDriver={handleCreateDriver}
               onUpdateDriverStatus={handleUpdateDriverStatus}

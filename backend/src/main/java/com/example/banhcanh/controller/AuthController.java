@@ -8,12 +8,14 @@ import com.example.banhcanh.repository.PasswordResetTokenRepository;
 import com.example.banhcanh.repository.RoleRepository;
 import com.example.banhcanh.repository.UserRepository;
 import com.example.banhcanh.repository.UserRoleRepository;
+import com.example.banhcanh.security.AuthenticatedUser;
 import com.example.banhcanh.security.JwtUtil;
 import com.example.banhcanh.service.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -106,7 +108,8 @@ public class AuthController {
                     return ResponseEntity.status(403).body(Map.of("error", "Tài khoản đã bị vô hiệu hóa"));
                 }
                 String effectiveRole = resolveEffectiveRole(user);
-                String token = jwtUtil.generateToken(user.getId(), user.getUsername(), effectiveRole);
+                int tv = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
+                String token = jwtUtil.generateToken(user.getId(), user.getUsername(), effectiveRole, tv);
                 Map<String, Object> response = new HashMap<>();
                 response.put("token", token);
                 response.put("id", user.getId().toString());
@@ -120,6 +123,42 @@ public class AuthController {
                 return ResponseEntity.ok(response);
             })
             .orElseGet(() -> ResponseEntity.badRequest().body("Tài khoản không tồn tại!"));
+    }
+
+    /**
+     * Live session validation endpoint: verifies the Bearer JWT maps to an existing, active user
+     * with a matching tokenVersion. Returns 401 immediately if the account was deleted, locked,
+     * or had its password/role revoked.
+     */
+    @GetMapping("/me")
+    public ResponseEntity<?> getCurrentSession(@AuthenticationPrincipal AuthenticatedUser principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(Map.of(
+                    "error", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+                    "code", "SESSION_INVALID"
+            ));
+        }
+        return userRepository.findById(principal.userId())
+                .filter(u -> !Boolean.FALSE.equals(u.getIsActive()))
+                .<ResponseEntity<?>>map(user -> {
+                    Map<String, Object> response = new HashMap<>();
+                    response.put("id", user.getId().toString());
+                    response.put("username", user.getUsername());
+                    response.put("email", user.getEmail());
+                    response.put("role", resolveEffectiveRole(user));
+                    response.put("fullName", user.getFullName());
+                    response.put("phone", user.getPhone());
+                    response.put("address", user.getAddress());
+                    response.put("avatarUrl", user.getAvatarUrl());
+                    response.put("isActive", user.getIsActive());
+                    response.put("totalSpent", user.getTotalSpent());
+                    response.put("totalOrders", user.getTotalOrders());
+                    return ResponseEntity.ok(response);
+                })
+                .orElseGet(() -> ResponseEntity.status(401).body(Map.of(
+                        "error", "Tài khoản không tồn tại hoặc đã bị vô hiệu hóa",
+                        "code", "SESSION_INVALID"
+                )));
     }
 
     @Transactional
@@ -169,6 +208,7 @@ public class AuthController {
             }
             return userRepository.findById(resetToken.getUserId()).map(user -> {
                 user.setPassword(passwordEncoder.encode(newPassword));
+                user.bumpTokenVersion();
                 user.setUpdatedAt(LocalDateTime.now());
                 userRepository.save(user);
                 resetToken.setUsed(true);

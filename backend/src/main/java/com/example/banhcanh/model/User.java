@@ -53,6 +53,14 @@ public class User {
     @Column(name = "is_active")
     private Boolean isActive = true;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(name = "token_version")
+    private Integer tokenVersion = 0;
+
+    public void bumpTokenVersion() {
+        this.tokenVersion = (this.tokenVersion == null ? 0 : this.tokenVersion) + 1;
+    }
+
     @Column(name = "last_login")
     private LocalDateTime lastLogin;
 

@@ -68,6 +68,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
 
                 User user = userOpt.get();
+                Integer claimTvObj = claims.get("tv", Integer.class);
+                int claimTv = claimTvObj != null ? claimTvObj : 0;
+                int currentTv = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
+                if (claimTv != currentTv) {
+                    log.warn("[AUTH] Rejected revoked token (tv={} != current={}) for userId={}", claimTv, currentTv, userId);
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
                 List<SimpleGrantedAuthority> authorities = new ArrayList<>();
 
                 // 1) Active roles from user_roles table

@@ -28,6 +28,7 @@ interface AdminDashboardProps {
   products: Product[];
   isBackendConnected: boolean;
   userRole?: string;
+  currentUserId?: string;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onCreateDriver: (name: string, phone: string, vehicle: string) => void;
   onUpdateDriverStatus: (driverId: string, status: Driver['status']) => void;
@@ -82,6 +83,7 @@ export function AdminDashboard({
   products,
   isBackendConnected,
   userRole,
+  currentUserId,
   onUpdateOrderStatus,
   onCreateDriver,
   onUpdateDriverStatus,
@@ -4132,37 +4134,75 @@ export function AdminDashboard({
                     </button>
                   )}
 
-                  <button disabled={!selectedUser}
-                    onClick={handleToggleUserActive}
-                    className={`p-3 rounded-xl text-[10px] font-bold text-left transition-all border ${selectedUser
-                        ? 'bg-[#241A18] border-amber-700/40 text-[#FAF8F5] hover:bg-amber-900/30 hover:border-amber-500/60 cursor-pointer'
-                        : 'bg-[#1A1412] border-[#2D2321] text-[#5A4A40] cursor-not-allowed'
-                      }`}>
-                    <div className="text-lg mb-1">{selectedUser?.isActive === false ? '🔓' : '🔒'}</div>
-                    <div>{selectedUser?.isActive === false ? 'Mở khoá' : 'Khoá tài khoản'}</div>
-                    <div className="text-[8px] text-[#8B7E74] mt-0.5">{selectedUser?.isActive === false ? 'Đang bị khoá' : 'Đang hoạt động'}</div>
-                  </button>
+                  {(() => {
+                    const isSelfTarget = !!selectedUser && currentUserId !== undefined && String(selectedUser.id) === String(currentUserId);
+                    const isProtectedTarget = !!selectedUser && (
+                      isSelfTarget ||
+                      selectedUser.role === 'super_admin' ||
+                      (selectedUser.role === 'admin' && !isSuperAdmin)
+                    );
+                    const canLockOrDelete = !!selectedUser && !isProtectedTarget;
+                    const blockReason = isSelfTarget
+                      ? 'Không thể tự khoá hoặc tự xoá tài khoản của chính mình'
+                      : selectedUser?.role === 'super_admin'
+                        ? 'Không thể khoá hoặc xoá tài khoản Super Admin'
+                        : selectedUser?.role === 'admin' && !isSuperAdmin
+                          ? 'Chỉ Super Admin mới được thao tác trên tài khoản Admin'
+                          : '';
+                    return (
+                      <>
+                        <button disabled={!canLockOrDelete}
+                          title={blockReason}
+                          onClick={handleToggleUserActive}
+                          className={`p-3 rounded-xl text-[10px] font-bold text-left transition-all border ${canLockOrDelete
+                              ? 'bg-[#241A18] border-amber-700/40 text-[#FAF8F5] hover:bg-amber-900/30 hover:border-amber-500/60 cursor-pointer'
+                              : 'bg-[#1A1412] border-[#2D2321] text-[#5A4A40] cursor-not-allowed'
+                            }`}>
+                          <div className="text-lg mb-1">{selectedUser?.isActive === false ? '🔓' : '🔒'}</div>
+                          <div>{selectedUser?.isActive === false ? 'Mở khoá' : 'Khoá tài khoản'}</div>
+                          <div className="text-[8px] text-[#8B7E74] mt-0.5">{blockReason || (selectedUser?.isActive === false ? 'Đang bị khoá' : 'Đang hoạt động')}</div>
+                        </button>
 
-                  <button disabled={!selectedUser}
-                    onClick={() => { setShowUserPasswordForm(true); setShowUserEditForm(false); setShowUserRoleForm(false); }}
-                    className={`p-3 rounded-xl text-[10px] font-bold text-left transition-all border ${selectedUser
-                        ? 'bg-[#241A18] border-amber-700/40 text-[#FAF8F5] hover:bg-amber-900/30 hover:border-amber-500/60 cursor-pointer'
-                        : 'bg-[#1A1412] border-[#2D2321] text-[#5A4A40] cursor-not-allowed'
-                      }`}>
-                    <div className="text-lg mb-1">🔑</div>
-                    <div>Đặt lại mật khẩu</div>
-                    <div className="text-[8px] text-[#8B7E74] mt-0.5">Admin cấp mật khẩu mới</div>
-                  </button>
+                        <button disabled={!selectedUser || (!isSuperAdmin && selectedUser.role === 'admin' && !isSelfTarget) || (selectedUser.role === 'super_admin' && !isSuperAdmin)}
+                          onClick={() => { setShowUserPasswordForm(true); setShowUserEditForm(false); setShowUserRoleForm(false); }}
+                          className={`p-3 rounded-xl text-[10px] font-bold text-left transition-all border ${selectedUser && (isSuperAdmin || (selectedUser.role !== 'admin' && selectedUser.role !== 'super_admin'))
+                              ? 'bg-[#241A18] border-amber-700/40 text-[#FAF8F5] hover:bg-amber-900/30 hover:border-amber-500/60 cursor-pointer'
+                              : 'bg-[#1A1412] border-[#2D2321] text-[#5A4A40] cursor-not-allowed'
+                            }`}>
+                          <div className="text-lg mb-1">🔑</div>
+                          <div>Đặt lại mật khẩu</div>
+                          <div className="text-[8px] text-[#8B7E74] mt-0.5">Super Admin cấp mật khẩu mới</div>
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
 
-                <button disabled={!selectedUser}
-                  onClick={handleDeleteUser}
-                  className={`w-full p-3 rounded-xl text-[10px] font-bold text-center transition-all border ${selectedUser
-                      ? 'bg-red-950/30 border-red-800/50 text-red-400 hover:bg-red-950/50 hover:border-red-600 cursor-pointer'
-                      : 'bg-[#1A1412] border-[#2D2321] text-[#5A4A40] cursor-not-allowed'
-                    }`}>
-                  🗑️ Xoá tài khoản "{selectedUser?.username || '...'}"
-                </button>
+                {(() => {
+                  const isSelfTarget = !!selectedUser && currentUserId !== undefined && String(selectedUser.id) === String(currentUserId);
+                  const canDeleteTarget = !!selectedUser
+                    && !isSelfTarget
+                    && selectedUser.role !== 'super_admin'
+                    && (isSuperAdmin || selectedUser.role !== 'admin');
+                  const deleteHint = isSelfTarget
+                    ? 'Không thể tự xoá tài khoản của chính mình'
+                    : selectedUser?.role === 'super_admin'
+                      ? 'Tài khoản Super Admin được bảo vệ tuyệt đối'
+                      : selectedUser?.role === 'admin' && !isSuperAdmin
+                        ? 'Chỉ Super Admin mới có quyền xoá Admin'
+                        : '';
+                  return (
+                    <button disabled={!canDeleteTarget}
+                      title={deleteHint}
+                      onClick={handleDeleteUser}
+                      className={`w-full p-3 rounded-xl text-[10px] font-bold text-center transition-all border ${canDeleteTarget
+                          ? 'bg-red-950/30 border-red-800/50 text-red-400 hover:bg-red-950/50 hover:border-red-600 cursor-pointer'
+                          : 'bg-[#1A1412] border-[#2D2321] text-[#5A4A40] cursor-not-allowed'
+                        }`}>
+                      {deleteHint || `Xoá tài khoản "${selectedUser?.username || '...'}"`}
+                    </button>
+                  );
+                })()}
 
                 {/* Edit Info Form */}
                 {showUserEditForm && selectedUser && (
