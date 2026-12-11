@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { User } from '../types';
 import { ApiService } from '../services/api';
 import { getUserTier, MEMBERSHIP_TIERS, formatVND, getVouchersForTier, claimVoucher } from '../services/membership';
-import { User as UserIcon, Phone, Mail, MapPin, Lock, Save, X, Camera, Calendar, ShoppingBag, Award, Gift, Star, TrendingUp, Ticket } from 'lucide-react';
+import { formatUserCode } from '../utils/codes';
+import { User as UserIcon, Phone, Mail, MapPin, Lock, Save, X, Camera, Calendar, ShoppingBag, Award, Gift, Star, TrendingUp, Ticket, Copy, Check } from 'lucide-react';
 
 interface ProfileSectionProps {
   user: User;
@@ -21,6 +22,8 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, orderCo
   const [showPwForm, setShowPwForm] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const displayUserCode = formatUserCode(user.id, user.userCode);
 
   const profileTier = getUserTier(user.total_spent || 0, user.total_orders || 0);
 
@@ -104,7 +107,24 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, orderCo
               ) : (
                 <>
                   <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#2B170E] dark:text-[#FAF3E6]">{user.fullName || user.username}</h2>
-                  <p className="text-xs text-[#6B503B] dark:text-[#CDBB9E] mt-0.5">@{user.username}</p>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
+                    <p className="text-xs text-[#6B503B] dark:text-[#CDBB9E]">@{user.username}</p>
+                    {displayUserCode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(displayUserCode).catch(() => {});
+                          setCopiedCode(true);
+                          setTimeout(() => setCopiedCode(false), 1800);
+                        }}
+                        title="Sao chép mã người dùng"
+                        className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#F3E7D3] dark:bg-[#2C1B12] text-[#7A3F0E] dark:text-[#E3B463] border border-[#D4BC96] dark:border-[#4A2E1E] hover:border-[#9A5B13] transition-colors cursor-pointer"
+                      >
+                        <span>Mã KH: {displayUserCode}</span>
+                        {copiedCode ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 opacity-70" />}
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </div>

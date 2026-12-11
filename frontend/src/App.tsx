@@ -21,6 +21,7 @@ import { CloudDividerDecor, ShallotFlameIcon, ThermalDeliveryIcon, WoodenTableIc
 import { PageTransition, WoodReveal } from './components/MotionPrimitives';
 import { Toaster, Toast } from './components/Toaster';
 import { buildAppUrl, getCartStorageKey, parseAppRoute } from './utils/router';
+import { formatOrderCode, formatUserCode, generateOfflineOrderCode } from './utils/codes';
 
 function loadStoredUser(): User | null {
   try {
@@ -185,9 +186,7 @@ export default function App() {
     customerName: string;
     phone: string;
     address: string;
-    orderType?: 'delivery' | 'pickup' | 'dine-in';
-    tableId?: number;
-    tableNumber?: string;
+    orderType?: 'delivery' | 'pickup';
     notes?: string;
     paymentMethod: 'momo' | 'cod';
     totalAmount: number;
@@ -463,8 +462,8 @@ export default function App() {
           return next;
         });
         showToast('Cảm ơn bạn đã đánh giá món ăn!', 'success', 'Đánh giá thành công');
-      } catch (err) {
-        showToast('Không thể gửi đánh giá lên hệ thống!', 'warning', 'Lỗi đánh giá');
+      } catch (err: any) {
+        showToast(err?.message || 'Không thể gửi đánh giá lên hệ thống!', 'warning', 'Lỗi đánh giá');
       }
     } else {
       const localReview: ProductReview = {
@@ -488,8 +487,8 @@ export default function App() {
     localStorage.removeItem('banhcanh_cart');
   };
 
-  const handleLoginSuccess = (loggedInUser: { id: string; username: string; email: string; role: string; fullName?: string; phone?: string; address?: string; avatarUrl?: string; isActive?: boolean }) => {
-    const userData: User = { ...loggedInUser, role: loggedInUser.role as User['role'], fullName: loggedInUser.fullName, phone: loggedInUser.phone, address: loggedInUser.address, avatarUrl: loggedInUser.avatarUrl, isActive: loggedInUser.isActive ?? true };
+  const handleLoginSuccess = (loggedInUser: { id: string; userCode?: string; username: string; email: string; role: string; fullName?: string; phone?: string; address?: string; avatarUrl?: string; isActive?: boolean }) => {
+    const userData: User = { ...loggedInUser, userCode: formatUserCode(loggedInUser.id, loggedInUser.userCode), role: loggedInUser.role as User['role'], fullName: loggedInUser.fullName, phone: loggedInUser.phone, address: loggedInUser.address, avatarUrl: loggedInUser.avatarUrl, isActive: loggedInUser.isActive ?? true };
 
     // Immediately isolate previous session state so no orders/chat/checkout bleed into the new account
     setOrders([]);
@@ -540,6 +539,7 @@ export default function App() {
       const fresh = await ApiService.getUserById(user.id);
       if (fresh) {
         handleUpdateUser({
+          userCode: formatUserCode(user.id, fresh.userCode ?? user.userCode),
           fullName: fresh.fullName ?? user.fullName,
           phone: fresh.phone ?? user.phone,
           address: fresh.address ?? user.address,
@@ -618,7 +618,9 @@ export default function App() {
         const live = await ApiService.getMe();
         if (cancelled || !live) return;
         if (live.role && live.role !== user.role) {
-          handleUpdateUser({ role: live.role });
+          handleUpdateUser({ role: live.role, userCode: formatUserCode(user.id, live.userCode ?? user.userCode) });
+        } else if (live.userCode && live.userCode !== user.userCode) {
+          handleUpdateUser({ userCode: live.userCode });
         }
       } catch {
         // 401 triggers SESSION_INVALID_EVENT -> automatic immediate logout
@@ -724,9 +726,7 @@ export default function App() {
     customerName: string;
     phone: string;
     address: string;
-    orderType?: 'delivery' | 'pickup' | 'dine-in';
-    tableId?: number;
-    tableNumber?: string;
+    orderType?: 'delivery' | 'pickup';
     notes?: string;
     paymentMethod: 'cod' | 'momo';
     finalTotalAmount: number;
@@ -748,8 +748,6 @@ export default function App() {
       phone: details.phone,
       address: details.address,
       orderType: details.orderType || 'delivery',
-      tableId: details.tableId,
-      tableNumber: details.tableNumber,
       notes: details.notes,
       paymentMethod: details.paymentMethod,
       totalAmount: details.finalTotalAmount,
@@ -819,14 +817,14 @@ export default function App() {
     const mappedItems = mapCartItemsToOrderItems(details.items);
     const subtotal = mappedItems.reduce((sum, item) => sum + item.subtotal, 0);
     const orderType = details.orderType || 'delivery';
-    const isNonDelivery = orderType === 'pickup' || orderType === 'dine-in';
+    const isNonDelivery = orderType === 'pickup';
     const orderPayload = {
       userId: user?.id && /^\d+$/.test(String(user.id)) ? Number(user.id) : undefined,
       customerName: details.customerName,
       phone: details.phone,
-      address: orderType === 'dine-in' && details.tableNumber ? `Tại bàn ${details.tableNumber}` : details.address,
-      tableId: orderType === 'dine-in' ? (details.tableId ?? null) : null,
-      tableNumber: orderType === 'dine-in' ? (details.tableNumber ?? null) : null,
+      address: details.address,
+      tableId: null,
+      tableNumber: null,
       notes: details.notes || undefined,
       items: mappedItems,
       totalAmount: details.totalAmount,
@@ -877,7 +875,7 @@ export default function App() {
       setPaymentOpen(false);
       setSelectedTrackingOrderId(existingOrderId);
       setActiveTab('tracking');
-      showToast(`Đặt hàng thành công! Mã đơn của bạn là #${existingOrderId}.`, 'success', 'Đặt hàng thành công');
+      showToast(`Đặt hàng thành công! Mã đơn của bạn là ${formatOrderCode(existingOrderId)}.`, 'success', 'Đặt hàng thành công');
       return;
     }
 
@@ -889,14 +887,14 @@ export default function App() {
       momo: 'momo'
     };
     const orderType = details.orderType || 'delivery';
-    const isNonDelivery = orderType === 'pickup' || orderType === 'dine-in';
+    const isNonDelivery = orderType === 'pickup';
     const orderPayload = {
       userId: user?.id && /^\d+$/.test(String(user.id)) ? Number(user.id) : undefined,
       customerName: details.customerName,
       phone: details.phone,
-      address: orderType === 'dine-in' && details.tableNumber ? `Tại bàn ${details.tableNumber}` : details.address,
-      tableId: orderType === 'dine-in' ? (details.tableId ?? null) : null,
-      tableNumber: orderType === 'dine-in' ? (details.tableNumber ?? null) : null,
+      address: details.address,
+      tableId: null,
+      tableNumber: null,
       notes: details.notes || undefined,
       items: mappedItems,
       totalAmount: details.totalAmount,
@@ -927,23 +925,27 @@ export default function App() {
         }
         console.error('Không thể lưu lên Spring Boot Backend, lưu offline thay thế:', err);
         showToast('Đường truyền đang tạm gián đoạn. Hệ thống đã lưu tạm đơn hàng của bạn, vui lòng thử lại sau ít phút.', 'warning', 'Kết nối tạm gián đoạn');
+        const offlineCode = generateOfflineOrderCode(orders.length + 1);
         savedOrder = {
           ...orderPayload,
           tableId: orderPayload.tableId ?? undefined,
           tableNumber: orderPayload.tableNumber ?? undefined,
           discountId: orderPayload.discountId ?? undefined,
           deliveryAreaId: orderPayload.deliveryAreaId ?? undefined,
-          id: 'DH-' + (1000 + orders.length + 1)
+          id: offlineCode,
+          orderCode: offlineCode,
         };
       }
     } else {
+      const offlineCode = generateOfflineOrderCode(orders.length + 1);
       savedOrder = {
         ...orderPayload,
         tableId: orderPayload.tableId ?? undefined,
         tableNumber: orderPayload.tableNumber ?? undefined,
         discountId: orderPayload.discountId ?? undefined,
         deliveryAreaId: orderPayload.deliveryAreaId ?? undefined,
-        id: 'DH-' + (1000 + orders.length + 1)
+        id: offlineCode,
+        orderCode: offlineCode,
       };
     }
 
@@ -962,7 +964,7 @@ export default function App() {
     // Switch view to Tracking order screen directly with canonical /orders?userId=...&orderId=... URL
     setSelectedTrackingOrderId(savedOrder.id);
     setActiveTab('tracking');
-    showToast(`Đặt hàng thành công! Mã đơn của bạn là #${savedOrder.id}.`, 'success', 'Đặt hàng thành công');
+    showToast(`Đặt hàng thành công! Mã đơn của bạn là ${formatOrderCode(savedOrder.id, savedOrder.orderCode)}.`, 'success', 'Đặt hàng thành công');
   };
 
   // Admin and driver operations
@@ -1463,8 +1465,8 @@ export default function App() {
                   <div className="px-6 py-5 flex items-start gap-4">
                     <WoodenTableIcon className="w-9 h-9 text-[#9A5B13] dark:text-[#E3B463] shrink-0 mt-0.5" />
                     <div>
-                      <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Ăn Tại Quán & Mang Về</h2>
-                      <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Đặt bàn gỗ A01–VIP01 trực tuyến hoặc tự đến quán lấy ngay.</p>
+                      <h2 className="font-serif font-bold text-[#2B170E] dark:text-[#FAF3E6] text-base">Mang Về & Dùng Tại Quán</h2>
+                      <p className="text-xs text-[#5C4332] dark:text-[#C8B49D] mt-1 leading-relaxed">Đặt mang về không cần chờ, hoặc ghé quán dùng bữa tại bàn gỗ A01–VIP01 (nhân viên phục vụ tận bàn).</p>
                     </div>
                   </div>
 

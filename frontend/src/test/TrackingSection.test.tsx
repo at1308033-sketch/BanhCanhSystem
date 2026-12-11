@@ -50,7 +50,7 @@ describe('TrackingSection', () => {
 
   it('renders search input', () => {
     render(<TrackingSection {...baseProps} />);
-    expect(screen.getByPlaceholderText('Ví dụ: DH-1002')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Ví dụ: BCH000001')).toBeInTheDocument();
   });
 
   it('renders active orders section', () => {
@@ -136,8 +136,8 @@ describe('TrackingSection', () => {
 
   it('shows error when searching non-existent order', () => {
     render(<TrackingSection {...baseProps} />);
-    const searchInput = screen.getByPlaceholderText('Ví dụ: DH-1002');
-    fireEvent.change(searchInput, { target: { value: 'DH-999' } });
+    const searchInput = screen.getByPlaceholderText('Ví dụ: BCH000001');
+    fireEvent.change(searchInput, { target: { value: 'BCH999999' } });
     fireEvent.click(screen.getByText('Tìm'));
     expect(screen.getByText(/Không tìm thấy/)).toBeInTheDocument();
   });
@@ -155,6 +155,39 @@ describe('TrackingSection', () => {
   it('renders review section for completed orders', () => {
     render(<TrackingSection {...baseProps} activeOrders={[completedOrder]} />);
     expect(screen.getByText(/Đánh Giá & Nhận Xét/)).toBeInTheDocument();
+    expect(screen.getByText(/lịch sử trò chuyện ở chế độ chỉ xem/i)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Nhập nội dung tin nhắn/)).not.toBeInTheDocument();
+  });
+
+  it('displays standardized BCHxxxxxx order code and 6-digit userCode and supports BCH search', () => {
+    const numericOrder = {
+      ...baseOrder,
+      id: '7',
+      orderCode: 'BCH000007',
+    };
+    const loggedInUser = {
+      id: '12',
+      userCode: '100012',
+      username: 'khach12',
+      email: 'k12@test.com',
+      role: 'customer' as const,
+      isActive: true,
+    };
+    render(
+      <TrackingSection
+        {...baseProps}
+        activeOrders={[numericOrder, completedOrder]}
+        currentUser={loggedInUser}
+      />
+    );
+
+    expect(screen.getByText('Mã KH: 100012')).toBeInTheDocument();
+    expect(screen.getAllByText('BCH000007').length).toBeGreaterThanOrEqual(1);
+
+    const searchInput = screen.getByPlaceholderText('Ví dụ: BCH000001');
+    fireEvent.change(searchInput, { target: { value: '#bch000007' } });
+    fireEvent.click(screen.getByText('Tìm'));
+    expect(screen.queryByText(/Không tìm thấy/)).not.toBeInTheDocument();
   });
 
   it('shows empty state when no active orders', () => {

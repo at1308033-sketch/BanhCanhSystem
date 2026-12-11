@@ -4,6 +4,7 @@ import com.example.banhcanh.model.*;
 import com.example.banhcanh.repository.*;
 import com.example.banhcanh.security.AuthenticatedUser;
 import com.example.banhcanh.service.OrderLifecycleService;
+import com.example.banhcanh.util.CodeFormatUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -71,13 +73,28 @@ public class OrderController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable String id,
                                      @AuthenticationPrincipal AuthenticatedUser principal) {
-        Long longId;
-        try { longId = Long.parseLong(id); }
-        catch (NumberFormatException e) { return ResponseEntity.badRequest().body(Map.of("error", "ID không hợp lệ: '" + id + "' phải là số")); }
         if (principal == null) {
             return ResponseEntity.status(401).body(Map.of("error", "Yêu cầu đăng nhập"));
         }
-        return orderRepository.findById(longId).<ResponseEntity<?>>map(order -> {
+        String normalizedCode = CodeFormatUtil.normalizeOrderCode(id);
+        Optional<Order> orderOpt = Optional.empty();
+        if (CodeFormatUtil.isOrderCodeFormat(normalizedCode)) {
+            orderOpt = orderRepository.findByOrderCodeIgnoreCase(normalizedCode);
+            if (orderOpt.isEmpty()) {
+                Long extractedId = CodeFormatUtil.extractOrderIdFromCode(normalizedCode);
+                if (extractedId != null) {
+                    orderOpt = orderRepository.findById(extractedId);
+                }
+            }
+        } else {
+            try {
+                long longId = Long.parseLong(id.trim());
+                orderOpt = orderRepository.findById(longId);
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Mã đơn hàng không hợp lệ: '" + id + "' (dùng số hoặc chuẩn BCHxxxxxx)"));
+            }
+        }
+        return orderOpt.<ResponseEntity<?>>map(order -> {
             if (!canViewOrder(order, principal)) {
                 return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem đơn hàng này"));
             }
@@ -87,10 +104,30 @@ public class OrderController {
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<?> getByUser(@PathVariable String userId, @AuthenticationPrincipal AuthenticatedUser principal) {
-        Long longUserId;
-        try { longUserId = Long.parseLong(userId); }
-        catch (NumberFormatException e) { return ResponseEntity.badRequest().body(Map.of("error", "ID người dùng không hợp lệ: '" + userId + "' phải là số")); }
-        if (principal == null || (!principal.isAdmin() && !principal.userId().equals(longUserId))) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Yêu cầu đăng nhập"));
+        }
+        Long longUserId = null;
+        String trimmed = userId != null ? userId.trim() : "";
+        Optional<User> byCode = userRepository.findByUserCode(trimmed);
+        if (byCode.isPresent()) {
+            longUserId = byCode.get().getId();
+        } else {
+            try {
+                long parsed = Long.parseLong(trimmed);
+                if (userRepository.existsById(parsed)) {
+                    longUserId = parsed;
+                } else if (parsed > CodeFormatUtil.USER_CODE_OFFSET) {
+                    long candidate = parsed - CodeFormatUtil.USER_CODE_OFFSET;
+                    longUserId = userRepository.existsById(candidate) ? candidate : parsed;
+                } else {
+                    longUserId = parsed;
+                }
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("error", "ID người dùng không hợp lệ: '" + userId + "' phải là số"));
+            }
+        }
+        if (!principal.isAdmin() && !principal.userId().equals(longUserId)) {
             return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem đơn hàng của người dùng khác"));
         }
         return ResponseEntity.ok(orderRepository.findByUserIdOrderByCreatedAtDesc(longUserId));
@@ -134,6 +171,10 @@ public class OrderController {
 
         DiningTable selectedTable = null;
         if ("dine-in".equals(orderType)) {
+            if (principal == null || !principal.isAdmin()) {
+                return ResponseEntity.status(403).body(Map.of(
+                        "error", "Đặt món ăn tại bàn chỉ do quản lý hoặc nhân viên quán xác nhận trực tiếp tại quầy"));
+            }
             if (order.getTableId() == null && (order.getTableNumber() == null || order.getTableNumber().isBlank())) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn bàn để đặt ăn tại quán"));
             }
@@ -350,6 +391,10 @@ public class OrderController {
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
         Order saved = orderRepository.save(order);
+        if (saved.getRawOrderCode() == null || saved.getRawOrderCode().isBlank()) {
+            saved.setOrderCode(CodeFormatUtil.formatOrderCode(saved.getId()));
+            saved = orderRepository.save(saved);
+        }
         if (selectedTable != null) {
             selectedTable.setStatus("occupied");
             selectedTable.setCurrentOrderId(saved.getId());
@@ -457,6 +502,10 @@ public class OrderController {
             if (stage != null && !stage.isBlank()) order.setDeliveryStage(stage);
             order.setUpdatedAt(LocalDateTime.now());
             Order saved = orderRepository.save(order);
+        if (saved.getRawOrderCode() == null || saved.getRawOrderCode().isBlank()) {
+            saved.setOrderCode(CodeFormatUtil.formatOrderCode(saved.getId()));
+            saved = orderRepository.save(saved);
+        }
             return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -518,6 +567,10 @@ public class OrderController {
             driver.setUpdatedAt(now);
             driverRepository.save(driver);
             Order saved = orderRepository.save(order);
+        if (saved.getRawOrderCode() == null || saved.getRawOrderCode().isBlank()) {
+            saved.setOrderCode(CodeFormatUtil.formatOrderCode(saved.getId()));
+            saved = orderRepository.save(saved);
+        }
             orderLifecycleService.saveHistory(saved.getId(), order.getStatus(), order.getStatus(),
                     longDriverId, "Giao tài xế #" + longDriverId);
 
@@ -552,9 +605,18 @@ public class OrderController {
             return "shipping".equals(newStatus) || "completed".equals(newStatus);
         }
         if (order.getUserId() != null && order.getUserId().equals(principal.userId())) {
+            String orderType = order.getOrderType() != null ? order.getOrderType().trim().toLowerCase() : "delivery";
+            if ("dine-in".equals(orderType) || "dine_in".equals(orderType)) {
+                return false;
+            }
             String current = order.getStatus();
-            return ("cancelled".equals(newStatus) && "pending".equals(current))
-                    || ("completed".equals(newStatus) && "shipping".equals(current));
+            if ("cancelled".equals(newStatus) && "pending".equals(current)) {
+                return true;
+            }
+            if ("completed".equals(newStatus) && "shipping".equals(current) && "delivery".equals(orderType)) {
+                return true;
+            }
+            return false;
         }
         return false;
     }

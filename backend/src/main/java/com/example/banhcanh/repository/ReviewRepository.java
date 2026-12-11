@@ -9,4 +9,5 @@ import java.util.List;
 public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Review> findByProductId(Long productId);
     List<Review> findByIsApprovedTrue();
+    boolean existsByUserIdAndOrderIdAndProductNameIgnoreCase(Long userId, Long orderId, String productName);
 }

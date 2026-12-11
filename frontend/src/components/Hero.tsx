@@ -130,8 +130,8 @@ export function Hero({ onOrderNow }: HeroProps) {
             <div className="flex items-start gap-2.5 sm:border-l sm:border-[#D4A55A]/25 sm:pl-4">
               <UtensilsCrossed className="w-4 h-4 text-[#E3B463] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <p className="font-semibold text-[#FAF3E6]">Giao nóng & Tại bàn</p>
-                <p className="text-[#DFCBB2]/80 mt-0.5">Bàn A01–VIP01 • Ship ~25p</p>
+                <p className="font-semibold text-[#FAF3E6]">Giao nóng & Mang về</p>
+                <p className="text-[#DFCBB2]/80 mt-0.5">Ship ~25p • Phục vụ tại bàn A01–VIP01</p>
               </div>
             </div>
           </motion.div>

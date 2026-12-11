@@ -7,6 +7,7 @@ import com.example.banhcanh.repository.RoleRepository;
 import com.example.banhcanh.repository.UserRepository;
 import com.example.banhcanh.repository.UserRoleRepository;
 import com.example.banhcanh.security.AuthenticatedUser;
+import com.example.banhcanh.util.CodeFormatUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -83,19 +84,34 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getUserById(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser principal) {
-        if (!isSelfOrAdmin(principal, id)) {
+    public ResponseEntity<?> getUserById(@PathVariable String id, @AuthenticationPrincipal AuthenticatedUser principal) {
+        Optional<User> userOpt = Optional.empty();
+        String trimmed = id != null ? id.trim() : "";
+        if (!trimmed.isEmpty()) {
+            userOpt = userRepository.findByUserCode(trimmed);
+            if (userOpt.isEmpty()) {
+                try {
+                    long parsed = Long.parseLong(trimmed);
+                    userOpt = userRepository.findById(parsed);
+                    if (userOpt.isEmpty() && parsed > CodeFormatUtil.USER_CODE_OFFSET) {
+                        userOpt = userRepository.findById(parsed - CodeFormatUtil.USER_CODE_OFFSET);
+                    }
+                } catch (NumberFormatException e) {
+                    return ResponseEntity.badRequest().body(Map.of("error", "Mã người dùng không hợp lệ: '" + id + "'"));
+                }
+            }
+        }
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        User user = userOpt.get();
+        if (!isSelfOrAdmin(principal, user.getId())) {
             return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem thông tin tài khoản này"));
         }
-        Optional<User> userOpt = userRepository.findById(id);
-        if (userOpt.isPresent()) {
-            User user = userOpt.get();
-            if ("super_admin".equals(user.getRole()) && principal != null && !principal.isSuperAdmin()) {
-                return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem thông tin tài khoản này"));
-            }
-            return ResponseEntity.ok(user);
+        if ("super_admin".equals(user.getRole()) && principal != null && !principal.isSuperAdmin()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền xem thông tin tài khoản này"));
         }
-        return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(user);
     }
 
     @PutMapping("/{id}")

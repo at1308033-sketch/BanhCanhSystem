@@ -12,6 +12,7 @@ vi.mock('../services/api', () => ({
     updateTableStatus: vi.fn(),
     deleteTable: vi.fn(),
     createOrAppendTableOrder: vi.fn(),
+    markTableOrderServed: vi.fn(),
     checkoutTable: vi.fn(),
     transferTable: vi.fn(),
   },
@@ -244,6 +245,46 @@ describe('DineInTablesPanel', () => {
       });
       expect(screen.getByText('VIP01')).toBeInTheDocument();
       expect(screen.getByText('Phòng VIP')).toBeInTheDocument();
+    });
+  });
+
+  it('tracks kitchen-to-table served status and unpaid status on occupied table', async () => {
+    const servedOrder: Order = {
+      ...sampleOrders[0],
+      deliveryProgress: 80,
+      deliveryStage: 'Đã mang món ra bàn A01 — chờ tính tiền',
+    };
+    vi.mocked(ApiService.markTableOrderServed).mockResolvedValue({
+      message: 'Đã mang món ra bàn A01',
+      served: true,
+      order: servedOrder,
+      table: sampleTables[0],
+    });
+
+    render(
+      <DineInTablesPanel
+        orders={sampleOrders}
+        products={sampleProducts}
+        isBackendConnected={true}
+        onRefreshOrders={onRefreshOrders}
+        onShowToast={onShowToast}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('A01')).toBeInTheDocument());
+
+    // Floor tile displays cooking & unpaid badges before serving
+    expect(screen.getByText('Bếp đang nấu')).toBeInTheDocument();
+    expect(screen.getByText('Chưa tính tiền')).toBeInTheDocument();
+
+    // Open A01 bill drawer and confirm dishes served to table
+    fireEvent.click(screen.getByText('A01'));
+    const serveBtn = screen.getByRole('button', { name: 'Xác nhận đã ra bàn' });
+    fireEvent.click(serveBtn);
+
+    await waitFor(() => {
+      expect(ApiService.markTableOrderServed).toHaveBeenCalledWith(1, true);
+      expect(onRefreshOrders).toHaveBeenCalled();
     });
   });
 });

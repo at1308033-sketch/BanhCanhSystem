@@ -1,5 +1,7 @@
 package com.example.banhcanh.model;
 
+import com.example.banhcanh.util.CodeFormatUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import jakarta.persistence.*;
@@ -13,6 +15,21 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "user_code", length = 20, unique = true)
+    private String userCode;
+
+    public String getUserCode() {
+        if (this.userCode != null && !this.userCode.isBlank()) {
+            return this.userCode;
+        }
+        return CodeFormatUtil.formatUserCode(this.id);
+    }
+
+    @JsonIgnore
+    public String getRawUserCode() {
+        return this.userCode;
+    }
 
     @Column(nullable = false, unique = true)
     private String username;

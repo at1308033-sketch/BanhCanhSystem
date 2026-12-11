@@ -4,6 +4,7 @@ import com.example.banhcanh.model.*;
 import com.example.banhcanh.repository.*;
 import com.example.banhcanh.security.AuthenticatedUser;
 import com.example.banhcanh.service.OrderLifecycleService;
+import com.example.banhcanh.util.CodeFormatUtil;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -290,6 +291,8 @@ public class DiningTableController {
 
                 existingOrder.setSubtotal(newSubtotal);
                 existingOrder.setTotalAmount(newTotal);
+                existingOrder.setDeliveryProgress(25);
+                existingOrder.setDeliveryStage("Bếp đang nấu món gọi thêm cho bàn " + table.getTableNumber());
                 if (request.getNotes() != null && !request.getNotes().isBlank()) {
                     String currentNotes = existingOrder.getNotes();
                     existingOrder.setNotes(currentNotes == null || currentNotes.isBlank()
@@ -361,6 +364,10 @@ public class DiningTableController {
         newOrder.setUpdatedAt(now);
 
         Order savedOrder = orderRepository.save(newOrder);
+        if (savedOrder.getRawOrderCode() == null || savedOrder.getRawOrderCode().isBlank()) {
+            savedOrder.setOrderCode(CodeFormatUtil.formatOrderCode(savedOrder.getId()));
+            savedOrder = orderRepository.save(savedOrder);
+        }
 
         Invoice savedInvoice = createInvoiceForOrder(savedOrder, now);
         saveInvoiceDetails(savedInvoice.getId(), savedOrder.getItems());
@@ -383,6 +390,55 @@ public class DiningTableController {
         diningTableRepository.save(table);
 
         return ResponseEntity.ok(savedOrder);
+    }
+
+    @Transactional
+    @PutMapping("/{id}/serve")
+    public ResponseEntity<?> markTableServed(@PathVariable String id,
+                                             @RequestParam(defaultValue = "true") boolean served,
+                                             @AuthenticationPrincipal AuthenticatedUser principal) {
+        Long longId = parseId(id);
+        if (longId == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "ID bàn không hợp lệ: '" + id + "' phải là số"));
+        }
+        DiningTable table = diningTableRepository.findById(longId).orElse(null);
+        if (table == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!"occupied".equalsIgnoreCase(table.getStatus()) || table.getCurrentOrderId() == null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Bàn " + table.getTableNumber() + " hiện không có đơn hàng đang phục vụ"));
+        }
+        Order order = orderRepository.findById(table.getCurrentOrderId()).orElse(null);
+        if (order == null || "completed".equals(order.getStatus()) || "cancelled".equals(order.getStatus())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Đơn hàng của bàn " + table.getTableNumber() + " đã kết thúc"));
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (served) {
+            order.setDeliveryProgress(80);
+            order.setDeliveryStage("Đã mang món ra bàn " + table.getTableNumber() + " — chờ tính tiền");
+        } else {
+            order.setDeliveryProgress(25);
+            order.setDeliveryStage("Bếp đang nấu món cho bàn " + table.getTableNumber());
+        }
+        order.setUpdatedAt(now);
+        Order savedOrder = orderRepository.save(order);
+
+        Long actorId = principal != null ? principal.userId() : 0L;
+        String historyNote = served
+                ? "Đã mang món ra bàn " + table.getTableNumber()
+                : "Chuyển lại trạng thái bếp đang nấu tại bàn " + table.getTableNumber();
+        orderLifecycleService.saveHistory(savedOrder.getId(), savedOrder.getStatus(), savedOrder.getStatus(),
+                actorId, historyNote);
+
+        return ResponseEntity.ok(Map.of(
+                "message", historyNote,
+                "served", served,
+                "order", savedOrder,
+                "table", table
+        ));
     }
 
     @Transactional

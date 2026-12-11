@@ -40,6 +40,7 @@ export interface CartItem {
 
 export interface User {
   id: string;
+  userCode?: string;
   username: string;
   email: string;
   role: 'customer' | 'admin' | 'super_admin' | 'driver';
@@ -67,6 +68,7 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
+  orderCode?: string;
   userId?: number;
   customerName: string;
   phone: string;

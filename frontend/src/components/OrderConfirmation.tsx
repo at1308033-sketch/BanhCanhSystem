@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { CartItem, User, DeliveryArea, Promotion, MembershipVoucher, DiningTable } from '../types';
+import { CartItem, User, DeliveryArea, Promotion, MembershipVoucher } from '../types';
 import { getUserTier, calculateAutoDiscount } from '../services/membership';
 import { ApiService } from '../services/api';
-import { X, MapPin, Phone, User as UserIcon, Tag, Ticket, Award, ShieldAlert, Check, AlertTriangle, Search, Clock, Store, Truck, MessageSquare, UtensilsCrossed } from 'lucide-react';
+import { X, MapPin, Phone, User as UserIcon, Tag, Ticket, Award, ShieldAlert, Check, AlertTriangle, Search, Clock, Store, Truck, MessageSquare } from 'lucide-react';
 
 interface OrderConfirmationProps {
   isOpen: boolean;
@@ -11,9 +11,7 @@ interface OrderConfirmationProps {
     customerName: string;
     phone: string;
     address: string;
-    orderType?: 'delivery' | 'pickup' | 'dine-in';
-    tableId?: number;
-    tableNumber?: string;
+    orderType?: 'delivery' | 'pickup';
     notes?: string;
     paymentMethod: 'cod' | 'momo';
     finalTotalAmount: number;
@@ -43,10 +41,7 @@ export function OrderConfirmation({
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [orderType, setOrderType] = useState<'delivery' | 'pickup' | 'dine-in'>('delivery');
-  const [tables, setTables] = useState<DiningTable[]>([]);
-  const [loadingTables, setLoadingTables] = useState(false);
-  const [selectedTable, setSelectedTable] = useState<DiningTable | null>(null);
+  const [orderType, setOrderType] = useState<'delivery' | 'pickup'>('delivery');
   const [orderNotes, setOrderNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'momo'>('cod');
   const [errorMsg, setErrorMsg] = useState('');
@@ -70,7 +65,6 @@ export function OrderConfirmation({
     setPhone(user?.phone || '');
     setAddress(user?.address || '');
     setOrderType('delivery');
-    setSelectedTable(null);
     setOrderNotes('');
     setPaymentMethod('cod');
     setErrorMsg('');
@@ -97,21 +91,6 @@ export function OrderConfirmation({
       }
     }
   }, [isOpen, user]);
-
-  useEffect(() => {
-    if (!isOpen || orderType !== 'dine-in') return;
-    setLoadingTables(true);
-    Promise.resolve(ApiService.getTables?.())
-      .then((list) => setTables(Array.isArray(list) ? list : []))
-      .catch(() => setTables([]))
-      .finally(() => setLoadingTables(false));
-  }, [isOpen, orderType]);
-
-  const activeTables = useMemo(() => tables.filter(t => t.isActive !== false), [tables]);
-  const availableTableCount = useMemo(
-    () => activeTables.filter(t => t.status === 'available').length,
-    [activeTables]
-  );
 
   const matchedArea = useMemo(() => {
     if (!address.trim()) return null;
@@ -207,7 +186,6 @@ export function OrderConfirmation({
     customerName.trim().length >= 2 &&
     phonePattern.test(phone.trim()) &&
     (orderType === 'pickup' ||
-      (orderType === 'dine-in' && selectedTable !== null) ||
       (orderType === 'delivery' && address.trim().length >= 5 && addressVerified));
 
   const handleConfirm = () => {
@@ -229,24 +207,13 @@ export function OrderConfirmation({
         return;
       }
     }
-    if (orderType === 'dine-in' && !selectedTable) {
-      setErrorMsg('Vui lòng chọn bàn trống để ăn tại quán!');
-      return;
-    }
     setErrorMsg('');
 
     onConfirm({
       customerName: customerName.trim(),
       phone: phone.trim(),
-      address:
-        orderType === 'dine-in' && selectedTable
-          ? `Tại bàn ${selectedTable.tableNumber}`
-          : orderType === 'pickup'
-            ? 'Tự đến quán lấy'
-            : address.trim(),
+      address: orderType === 'pickup' ? 'Tự đến quán lấy' : address.trim(),
       orderType,
-      tableId: orderType === 'dine-in' ? selectedTable?.id : undefined,
-      tableNumber: orderType === 'dine-in' ? selectedTable?.tableNumber : undefined,
       notes: orderNotes.trim() || undefined,
       paymentMethod,
       finalTotalAmount: finalTotal,
@@ -286,13 +253,13 @@ export function OrderConfirmation({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Fulfillment, Delivery/Table Info, Promo, Voucher, Payment */}
         <div className="lg:col-span-7 space-y-4">
-            {/* Fulfillment Mode Selector */}
+            {/* Fulfillment Mode Selector (Online customer supports Delivery & Pickup only; Dine-In is POS-managed) */}
             <div className="bg-white dark:bg-[#1C1311] border border-[#E5E1D8] dark:border-[#2D2321] rounded-xl p-3 space-y-2">
-              <h4 className="text-[10px] font-bold text-[#8B7E74] uppercase tracking-wider">Hình thức nhận món</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <h4 className="text-[10px] font-bold text-[#8B7E74] uppercase tracking-wider">Hình thức nhận món trực tuyến</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => { setOrderType('delivery'); setSelectedTable(null); }}
+                  onClick={() => setOrderType('delivery')}
                   className={`flex items-center gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     orderType === 'delivery'
                       ? 'bg-amber-50 dark:bg-amber-950/30 border-[#D97706] text-[#2D241E] dark:text-[#FAF8F5]'
@@ -302,12 +269,12 @@ export function OrderConfirmation({
                   <Truck className={`w-4 h-4 shrink-0 ${orderType === 'delivery' ? 'text-[#D97706]' : 'text-[#8B7E74]'}`} />
                   <div className="min-w-0">
                     <p className="text-xs font-bold leading-tight">Giao tận nơi</p>
-                    <p className="text-[9px] text-[#8B7E74] mt-0.5">~{prepTimeMinutes + 15} phút</p>
+                    <p className="text-[9px] text-[#8B7E74] mt-0.5">Shipper giao nóng • ~{prepTimeMinutes + 15} phút</p>
                   </div>
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setOrderType('pickup'); setSelectedTable(null); }}
+                  onClick={() => setOrderType('pickup')}
                   className={`flex items-center gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     orderType === 'pickup'
                       ? 'bg-amber-50 dark:bg-amber-950/30 border-[#D97706] text-[#2D241E] dark:text-[#FAF8F5]'
@@ -320,22 +287,10 @@ export function OrderConfirmation({
                     <p className="text-[9px] text-emerald-600 font-semibold mt-0.5">Miễn phí ship • ~{prepTimeMinutes} phút</p>
                   </div>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderType('dine-in')}
-                  className={`flex items-center gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                    orderType === 'dine-in'
-                      ? 'bg-amber-50 dark:bg-amber-950/30 border-[#D97706] text-[#2D241E] dark:text-[#FAF8F5]'
-                      : 'bg-[#FAF8F5] dark:bg-[#150F0D] border-[#E5E1D8] dark:border-[#2D2321] text-[#8B7E74] hover:border-[#D97706]/50'
-                  }`}
-                >
-                  <UtensilsCrossed className={`w-4 h-4 shrink-0 ${orderType === 'dine-in' ? 'text-[#D97706]' : 'text-[#8B7E74]'}`} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold leading-tight">Ăn tại quán</p>
-                    <p className="text-[9px] text-emerald-600 font-semibold mt-0.5">Chọn bàn • ~{prepTimeMinutes} phút</p>
-                  </div>
-                </button>
               </div>
+              <p className="text-[10px] text-[#8B7E74] dark:text-[#B2A496] leading-relaxed pt-0.5">
+                Dùng bữa trực tiếp tại quán? Quý khách vui lòng gọi món với nhân viên tại bàn — quản lý quán sẽ xác nhận món ra bàn và thanh toán trực tiếp tại quầy.
+              </p>
             </div>
 
             {/* Delivery Information */}
@@ -421,79 +376,6 @@ export function OrderConfirmation({
                     <p className="text-[10px] text-red-600 font-medium mt-1 flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" /> Vui lòng xác nhận địa chỉ nằm trong khu vực giao hàng
                     </p>
-                  )}
-                </div>
-              ) : orderType === 'dine-in' ? (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-[10px] font-semibold text-[#3E2F26] dark:text-[#EAE3D2]">
-                      <UtensilsCrossed className="w-3 h-3 inline mr-0.5 text-[#D97706]" /> Chọn bàn tại quán
-                    </label>
-                    <span className="text-[10px] font-bold text-emerald-600">
-                      {availableTableCount} bàn trống
-                    </span>
-                  </div>
-                  {loadingTables ? (
-                    <div className="flex items-center gap-2 text-xs text-[#8B7E74] py-2">
-                      <span className="w-3 h-3 border-2 border-[#D97706]/40 border-t-[#D97706] rounded-full animate-spin inline-block" />
-                      Đang tải sơ đồ bàn...
-                    </div>
-                  ) : activeTables.length === 0 ? (
-                    <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-800 dark:text-amber-300">
-                      Hiện chưa có bàn nào khả dụng. Vui lòng chọn hình thức khác hoặc liên hệ nhân viên.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-3 gap-2">
-                        {activeTables.map((t) => {
-                          const isAvailable = t.status === 'available';
-                          const isSelected = selectedTable?.id === t.id;
-                          const statusMeta =
-                            t.status === 'available'
-                              ? { label: 'Trống', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' }
-                              : t.status === 'occupied'
-                                ? { label: 'Đang dùng', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' }
-                                : t.status === 'reserved'
-                                  ? { label: 'Đã đặt', cls: 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' }
-                                  : { label: 'Đang dọn', cls: 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-300' };
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              disabled={!isAvailable}
-                              onClick={() => isAvailable && setSelectedTable(t)}
-                              className={`p-2 rounded-xl border text-left transition-all ${
-                                isSelected
-                                  ? 'bg-amber-50 dark:bg-amber-950/40 border-[#D97706] ring-2 ring-[#D97706]/30 cursor-pointer'
-                                  : isAvailable
-                                    ? 'bg-[#FAF8F5] dark:bg-[#150F0D] border-[#E5E1D8] dark:border-[#2D2321] hover:border-[#D97706] cursor-pointer'
-                                    : 'bg-stone-100/70 dark:bg-[#150F0D]/50 border-[#E5E1D8] dark:border-[#2D2321] opacity-55 cursor-not-allowed'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-xs font-black text-[#2D241E] dark:text-[#FAF8F5]">{t.tableNumber}</span>
-                                <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${statusMeta.cls}`}>
-                                  {statusMeta.label}
-                                </span>
-                              </div>
-                              <p className="text-[9px] text-[#8B7E74] mt-0.5 truncate">
-                                {t.capacity} ghế{t.position ? ` • ${t.position}` : ''}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {availableTableCount === 0 && (
-                        <p className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
-                          Tất cả các bàn hiện đang bận. Vui lòng chờ hoặc chọn "Tự đến quán lấy".
-                        </p>
-                      )}
-                      {selectedTable && (
-                        <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Đã chọn Bàn {selectedTable.tableNumber} ({selectedTable.capacity} ghế) • Miễn phí ship
-                        </p>
-                      )}
-                    </>
                   )}
                 </div>
               ) : (

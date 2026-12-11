@@ -1,4 +1,5 @@
 import { Product, Driver, Order, Category, Review, User, Invoice, DeliveryArea, DeliveryTrip, MembershipVoucher, UserMembership, InvoiceDetail, OrderStatusHistory, PaymentTransaction, Promotion, ProductOption, MembershipTier, DiningTable } from '../types';
+import { formatOrderCode } from '../utils/codes';
 
 export function getApiBaseUrl(): string {
   const runtimeUrl =
@@ -100,8 +101,10 @@ function mapDriver(d: any): Driver {
 }
 
 function mapOrder(o: any): Order {
+  const idStr = String(o.id || o.orderId || '');
   return {
-    id: String(o.id || o.orderId || ''),
+    id: idStr,
+    orderCode: o.orderCode || o.order_code || formatOrderCode(idStr),
     userId: o.userId || o.user_id ? Number(o.userId || o.user_id) : undefined,
     customerName: o.customerName || o.customer_name || '',
     phone: o.phone || '',
@@ -519,7 +522,7 @@ export const ApiService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(review)
     });
-    if (!res.ok) throw new Error('Không thể gửi đánh giá');
+    if (!res.ok) throw new Error(await parseErrorMessage(res, 'Không thể gửi đánh giá'));
     const data = await res.json();
     return mapReview(data);
   },
@@ -1163,6 +1166,24 @@ export const ApiService = {
     });
     if (!res.ok) throw new Error(await parseErrorMessage(res, 'Không thể gọi món cho bàn'));
     return mapOrder(await res.json());
+  },
+
+  async markTableOrderServed(
+    tableId: number,
+    served = true
+  ): Promise<{ message: string; served: boolean; order: Order; table: DiningTable }> {
+    const res = await apiFetch(
+      `${getApiBaseUrl()}/tables/${tableId}/serve?served=${served ? 'true' : 'false'}`,
+      { method: 'PUT' }
+    );
+    if (!res.ok) throw new Error(await parseErrorMessage(res, 'Không thể cập nhật tình trạng ra món'));
+    const data = await res.json();
+    return {
+      message: data.message || (served ? 'Đã xác nhận mang món ra bàn' : 'Đã chuyển về bếp đang nấu'),
+      served: Boolean(data.served),
+      order: mapOrder(data.order),
+      table: mapDiningTable(data.table),
+    };
   },
 
   async checkoutTable(

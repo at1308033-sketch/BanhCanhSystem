@@ -194,48 +194,14 @@ describe('OrderConfirmation', () => {
     expect(screen.getByText(/Xác Nhận & Đặt Hàng • 150\.000đ/)).toBeInTheDocument();
   });
 
-  it('supports dine-in mode selecting table A01 with 0đ shipping fee and no address required', async () => {
-    const onConfirm = vi.fn();
-    vi.mocked(ApiService.getTables).mockResolvedValue([
-      { id: 1, tableNumber: 'A01', capacity: 4, position: 'Khu A - Trong nhà', status: 'available', currentOrderId: null, isActive: true },
-      { id: 2, tableNumber: 'A02', capacity: 4, position: 'Khu A - Trong nhà', status: 'occupied', currentOrderId: 50, isActive: true },
-    ]);
+  it('restricts customer checkout to delivery and pickup only (dine-in is manager POS only)', async () => {
+    render(<OrderConfirmation {...baseProps} />);
+    await waitFor(() => expect(ApiService.getDeliveryAreas).toHaveBeenCalled());
 
-    render(<OrderConfirmation {...baseProps} onConfirm={onConfirm} />);
-
-    // Switch to dine-in mode
-    fireEvent.click(screen.getByText('Ăn tại quán'));
-
-    // ETA = prep time only (10 phút), address input hidden
-    expect(screen.getByText(/Thời gian dự kiến: ~10 phút/)).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText('Số nhà, tên đường, phường/xã, quận/huyện')).not.toBeInTheDocument();
-
-    // Wait for tables to load; A01 selectable, A02 occupied & disabled
-    await waitFor(() => expect(screen.getByText('A01')).toBeInTheDocument());
-    expect(screen.getByText('A02').closest('button')).toBeDisabled();
-
-    // Fill name & phone — still disabled before picking table
-    fireEvent.change(screen.getByPlaceholderText('Nhập tên người nhận'), { target: { value: 'Trần Bình' } });
-    fireEvent.change(screen.getByPlaceholderText('Nhập số điện thoại'), { target: { value: '0912345678' } });
-    const confirmBtn = screen.getByText(/Xác Nhận & Đặt Hàng • 130\.000đ/);
-    expect(confirmBtn).toBeDisabled();
-
-    // Pick available table A01 -> becomes valid
-    fireEvent.click(screen.getByText('A01'));
-    expect(confirmBtn).not.toBeDisabled();
-    fireEvent.click(confirmBtn);
-
-    expect(onConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({
-        customerName: 'Trần Bình',
-        phone: '0912345678',
-        orderType: 'dine-in',
-        tableId: 1,
-        tableNumber: 'A01',
-        address: 'Tại bàn A01',
-        shippingFee: 0,
-        finalTotalAmount: 130000,
-      })
-    );
+    expect(screen.getByText('Giao tận nơi')).toBeInTheDocument();
+    expect(screen.getByText('Tự đến quán lấy')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ăn tại quán/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/gọi món với nhân viên tại bàn/i)).toBeInTheDocument();
+    expect(ApiService.getTables).not.toHaveBeenCalled();
   });
 });

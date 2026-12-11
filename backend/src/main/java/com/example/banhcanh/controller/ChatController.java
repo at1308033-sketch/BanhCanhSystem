@@ -52,9 +52,19 @@ public class ChatController {
         if (text == null || text.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Nội dung tin nhắn không được để trống"));
         }
+        if (text.trim().length() > 1000) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Nội dung tin nhắn tối đa 1000 ký tự"));
+        }
         return orderRepository.findById(orderId).<ResponseEntity<?>>map(order -> {
             if (!canAccessOrder(order, principal)) {
                 return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền gửi tin nhắn cho đơn hàng này"));
+            }
+            String orderType = order.getOrderType() != null ? order.getOrderType().trim().toLowerCase() : "delivery";
+            if (!principal.isAdmin() && ("dine-in".equals(orderType) || "dine_in".equals(orderType))) {
+                return ResponseEntity.status(403).body(Map.of("error", "Đơn ăn tại bàn được nhân viên hỗ trợ trực tiếp tại bàn"));
+            }
+            if ("completed".equals(order.getStatus()) || "cancelled".equals(order.getStatus())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Đơn hàng đã kết thúc, không thể gửi thêm tin nhắn"));
             }
             String sender;
             if (principal.isAdmin()) {

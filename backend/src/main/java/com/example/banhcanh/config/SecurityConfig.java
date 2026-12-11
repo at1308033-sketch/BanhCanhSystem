@@ -72,8 +72,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products/**", "/api/categories/**", "/api/promotions", "/api/promotions/*",
                                 "/api/reviews/**", "/api/product-options/**", "/api/delivery-areas/**",
-                                "/api/membership-tiers/**", "/api/upload/presigned",
-                                "/api/tables", "/api/tables/*")
+                                "/api/membership-tiers/**", "/api/upload/presigned")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/promotions/*/validate").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
@@ -121,7 +120,7 @@ public class SecurityConfig {
                                 "/api/invoice-details/**", "/api/order-history/**", "/api/payments",
                                 "/api/payments/order/**",
                                 "/api/delivery-trips", "/api/memberships/admin/**",
-                                "/api/tables/*/current-order")
+                                "/api/tables", "/api/tables/**")
                         .hasAnyRole("ADMIN", "SUPER_ADMIN")
                         .requestMatchers("/api/roles/**", "/api/permissions/**", "/api/role-permissions/**",
                                 "/api/users/*/roles/**", "/api/users/current/permissions")

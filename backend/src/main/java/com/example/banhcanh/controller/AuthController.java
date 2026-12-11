@@ -11,6 +11,7 @@ import com.example.banhcanh.repository.UserRoleRepository;
 import com.example.banhcanh.security.AuthenticatedUser;
 import com.example.banhcanh.security.JwtUtil;
 import com.example.banhcanh.service.EmailService;
+import com.example.banhcanh.util.CodeFormatUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -87,6 +88,10 @@ public class AuthController {
         newUser.setMembershipTierId(1L);
 
         User savedUser = userRepository.save(newUser);
+        if (savedUser.getRawUserCode() == null || savedUser.getRawUserCode().isBlank()) {
+            savedUser.setUserCode(CodeFormatUtil.formatUserCode(savedUser.getId()));
+            savedUser = userRepository.save(savedUser);
+        }
         return ResponseEntity.ok(savedUser);
     }
 
@@ -113,6 +118,7 @@ public class AuthController {
                 Map<String, Object> response = new HashMap<>();
                 response.put("token", token);
                 response.put("id", user.getId().toString());
+                response.put("userCode", user.getUserCode());
                 response.put("username", user.getUsername());
                 response.put("email", user.getEmail());
                 response.put("role", effectiveRole);
@@ -143,6 +149,7 @@ public class AuthController {
                 .<ResponseEntity<?>>map(user -> {
                     Map<String, Object> response = new HashMap<>();
                     response.put("id", user.getId().toString());
+                    response.put("userCode", user.getUserCode());
                     response.put("username", user.getUsername());
                     response.put("email", user.getEmail());
                     response.put("role", resolveEffectiveRole(user));

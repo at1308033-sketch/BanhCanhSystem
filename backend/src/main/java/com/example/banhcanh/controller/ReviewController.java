@@ -1,6 +1,8 @@
 package com.example.banhcanh.controller;
 
+import com.example.banhcanh.model.Order;
 import com.example.banhcanh.model.Review;
+import com.example.banhcanh.repository.OrderRepository;
 import com.example.banhcanh.repository.ReviewRepository;
 import com.example.banhcanh.security.AuthenticatedUser;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +19,9 @@ public class ReviewController {
 
     @Autowired
     private ReviewRepository reviewRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
 
     @GetMapping
     public List<Review> getAllReviews() {
@@ -42,8 +47,29 @@ public class ReviewController {
         if (review.getRating() == null || review.getRating() < 1 || review.getRating() > 5) {
             return ResponseEntity.badRequest().body(Map.of("error", "Số sao đánh giá phải từ 1 đến 5"));
         }
+        if (!principal.isAdmin() && review.getOrderId() != null) {
+            Order order = orderRepository.findById(review.getOrderId()).orElse(null);
+            if (order == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Không tìm thấy đơn hàng để đánh giá"));
+            }
+            if (order.getUserId() == null || !order.getUserId().equals(principal.userId())) {
+                return ResponseEntity.status(403).body(Map.of("error", "Bạn chỉ có thể đánh giá đơn hàng của chính mình"));
+            }
+            if (!"completed".equals(order.getStatus())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Chỉ được gửi đánh giá sau khi đơn hàng đã hoàn tất"));
+            }
+            if (review.getProductName() != null && !review.getProductName().isBlank()
+                    && reviewRepository.existsByUserIdAndOrderIdAndProductNameIgnoreCase(
+                            principal.userId(), review.getOrderId(), review.getProductName().trim())) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "Bạn đã đánh giá món này trong đơn hàng #" + review.getOrderId() + " rồi"));
+            }
+        }
         review.setId(null);
         review.setUserId(principal.userId());
+        if (review.getProductName() != null) {
+            review.setProductName(review.getProductName().trim());
+        }
         if (!principal.isAdmin()) {
             review.setIsApproved(false);
             review.setAdminReply(null);

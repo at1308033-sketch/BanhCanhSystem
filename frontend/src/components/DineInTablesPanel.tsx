@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { DiningTable, Order, Product } from '../types';
 import { ApiService } from '../services/api';
+import { formatOrderCode } from '../utils/codes';
 import {
   UtensilsCrossed,
   RefreshCw,
@@ -437,6 +438,40 @@ export function DineInTablesPanel({
     }
   };
 
+  const handleToggleOrderServed = async (served: boolean) => {
+    if (!selectedTable || !activeOrder) return;
+    setActionLoading(true);
+    setActionError('');
+    try {
+      if (isBackendConnected) {
+        const res = await ApiService.markTableOrderServed(selectedTable.id, served);
+        setLocalOrdersById((prev) => ({ ...prev, [Number(res.order.id)]: res.order }));
+        onShowToast?.(res.message, served ? 'success' : 'info', 'Tình trạng món tại bàn');
+        await onRefreshOrders?.();
+      } else {
+        const updatedOrder: Order = {
+          ...activeOrder,
+          deliveryProgress: served ? 80 : 25,
+          deliveryStage: served
+            ? `Đã mang món ra bàn ${selectedTable.tableNumber} — chờ tính tiền`
+            : `Bếp đang nấu món cho bàn ${selectedTable.tableNumber}`,
+        };
+        setLocalOrdersById((prev) => ({ ...prev, [Number(activeOrder.id)]: updatedOrder }));
+        onShowToast?.(
+          served ? `Đã mang món ra bàn ${selectedTable.tableNumber}` : `Bếp đang nấu món cho bàn ${selectedTable.tableNumber}`,
+          served ? 'success' : 'info',
+          'Tình trạng món tại bàn'
+        );
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể cập nhật tình trạng ra món';
+      setActionError(msg);
+      onShowToast?.(msg, 'error', 'Tình trạng món tại bàn');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleQuickStatusChange = async (table: DiningTable, status: DiningTable['status']) => {
     setActionLoading(true);
     setActionError('');
@@ -786,16 +821,36 @@ export function DineInTablesPanel({
                         </div>
 
                         {table.status === 'occupied' && (
-                          <div className="mt-2.5 pt-2 border-t border-amber-200/80 text-[10px] space-y-0.5">
+                          <div className="mt-2.5 pt-2 border-t border-amber-200/80 text-[10px] space-y-1">
                             {tableOrder ? (
                               <>
                                 <div className="flex items-center justify-between text-[#8B7E74] font-mono">
-                                  <span>#{tableOrder.id}</span>
+                                  <span>{formatOrderCode(tableOrder.id, tableOrder.orderCode)}</span>
                                   <span>{itemCount} món</span>
                                 </div>
                                 <p className="font-black text-[#D97706] text-xs">
                                   {tableOrder.totalAmount.toLocaleString('vi-VN')}đ
                                 </p>
+                                <div className="flex flex-wrap gap-1 pt-0.5">
+                                  <span
+                                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                      (tableOrder.deliveryProgress ?? 0) >= 80
+                                        ? 'bg-sky-50 text-sky-800 border-sky-200'
+                                        : 'bg-amber-100/80 text-amber-900 border-amber-300'
+                                    }`}
+                                  >
+                                    {(tableOrder.deliveryProgress ?? 0) >= 80 ? 'Đã ra bàn' : 'Bếp đang nấu'}
+                                  </span>
+                                  <span
+                                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                      tableOrder.paymentStatus === 'paid'
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    }`}
+                                  >
+                                    {tableOrder.paymentStatus === 'paid' ? 'Đã tính tiền' : 'Chưa tính tiền'}
+                                  </span>
+                                </div>
                               </>
                             ) : (
                               <p className="text-amber-700 font-semibold">
@@ -912,7 +967,7 @@ export function DineInTablesPanel({
                 <div className="flex items-center justify-between">
                   <h5 className="text-xs font-black uppercase tracking-wider text-[#2D241E] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#D97706]" />
-                    Bill Bàn Hiện Tại {activeOrder ? `(#${activeOrder.id})` : ''}
+                    Bill Bàn Hiện Tại {activeOrder ? `(${formatOrderCode(activeOrder.id, activeOrder.orderCode)})` : ''}
                   </h5>
                   {activeOrder && (
                     <span className="text-[10px] font-semibold text-[#8B7E74]">
@@ -922,6 +977,44 @@ export function DineInTablesPanel({
                 </div>
                 {activeOrder && activeOrder.items.length > 0 ? (
                   <>
+                    {/* Tình trạng món ra bàn & trạng thái thanh toán */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E5E1D8]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            (activeOrder.deliveryProgress ?? 0) >= 80
+                              ? 'bg-sky-100 text-sky-800 border-sky-300'
+                              : 'bg-amber-100 text-amber-900 border-amber-300'
+                          }`}
+                        >
+                          {(activeOrder.deliveryProgress ?? 0) >= 80 ? '✓ Đã mang món ra bàn' : '⏳ Bếp đang nấu'}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            activeOrder.paymentStatus === 'paid'
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                              : 'bg-rose-100 text-rose-800 border-rose-300'
+                          }`}
+                        >
+                          {activeOrder.paymentStatus === 'paid' ? 'Đã tính tiền' : 'Chưa tính tiền'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleToggleOrderServed((activeOrder.deliveryProgress ?? 0) < 80)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer border disabled:opacity-50 ${
+                          (activeOrder.deliveryProgress ?? 0) >= 80
+                            ? 'bg-white text-[#6B503B] border-[#D4BC96] hover:bg-[#F3E7D3]'
+                            : 'bg-sky-600 hover:bg-sky-700 text-white border-sky-600'
+                        }`}
+                      >
+                        {(activeOrder.deliveryProgress ?? 0) >= 80
+                          ? 'Chuyển lại: Bếp đang nấu'
+                          : 'Xác nhận đã ra bàn'}
+                      </button>
+                    </div>
+
                     <div className="divide-y divide-[#E5E1D8] max-h-44 overflow-y-auto pr-1">
                       {activeOrder.items.map((it, idx) => (
                         <div key={idx} className="py-1.5 flex items-start justify-between gap-2 text-xs">
@@ -1149,6 +1242,11 @@ export function DineInTablesPanel({
                     <CreditCard className="w-3.5 h-3.5 text-emerald-700" />
                     Thanh Toán & Trả Bàn
                   </h5>
+                  {activeOrder && (activeOrder.deliveryProgress ?? 0) < 80 && (
+                    <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      Lưu ý: Món tại bàn vẫn đang báo "Bếp đang nấu" — hãy kiểm tra đã ra đủ món trước khi thu tiền.
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"

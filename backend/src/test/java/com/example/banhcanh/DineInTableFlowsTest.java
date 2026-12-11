@@ -141,24 +141,40 @@ class DineInTableFlowsTest {
     }
 
     @Test
-    void defaultSeededTablesArePubliclyReadableAndAdminEndpointsAreProtected() throws Exception {
+    void tableEndpointsRequireAdminAndCustomerCannotAccessTablesOrDineIn() throws Exception {
+        DiningTable a01 = diningTableRepository.findByTableNumberIgnoreCase("A01").orElseThrow();
+
+        // Unauthenticated & customer are blocked from viewing table layout/status
         mockMvc.perform(get("/api/tables"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/tables")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/tables/" + a01.getId())
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+
+        // Admin CAN view all 9 seeded tables & single table details
+        mockMvc.perform(get("/api/tables")
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(9)))
                 .andExpect(jsonPath("$[*].tableNumber",
                         contains("A01", "A02", "A03", "A04", "B01", "B02", "B03", "B04", "VIP01")));
 
-        DiningTable a01 = diningTableRepository.findByTableNumberIgnoreCase("A01").orElseThrow();
-
-        // Single table GET is public
-        mockMvc.perform(get("/api/tables/" + a01.getId()))
+        mockMvc.perform(get("/api/tables/" + a01.getId())
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tableNumber").value("A01"))
                 .andExpect(jsonPath("$.capacity").value(4))
                 .andExpect(jsonPath("$.status").value("available"));
 
-        // current-order & mutations require ADMIN / SUPER_ADMIN
+        // current-order, serve & mutations require ADMIN / SUPER_ADMIN
         mockMvc.perform(get("/api/tables/" + a01.getId() + "/current-order")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/tables/" + a01.getId() + "/serve")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isForbidden());
 
@@ -230,7 +246,7 @@ class DineInTableFlowsTest {
         DiningTable b01 = diningTableRepository.findByTableNumberIgnoreCase("B01").orElseThrow();
         DiningTable b02 = diningTableRepository.findByTableNumberIgnoreCase("B02").orElseThrow();
 
-        // 1. Customer places dine-in order on A01 (with shippingFee=25000 sent by client -> forced to 0)
+        // 1. Customer CANNOT place dine-in order directly (403); only Admin/Manager confirms dine-in at POS
         Map<String, Object> dineInPayload = Map.of(
                 "orderType", "dine_in",
                 "tableNumber", "A01",
@@ -241,8 +257,14 @@ class DineInTableFlowsTest {
                         "quantity", 2))
         );
 
-        MvcResult orderRes = mockMvc.perform(post("/api/orders")
+        mockMvc.perform(post("/api/orders")
                         .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dineInPayload)))
+                .andExpect(status().isForbidden());
+
+        MvcResult orderRes = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dineInPayload)))
                 .andExpect(status().isOk())
@@ -263,8 +285,9 @@ class DineInTableFlowsTest {
         assertEquals("occupied", updatedA01.getStatus());
         assertEquals(orderId, updatedA01.getCurrentOrderId());
 
-        // 2. Second dine-in order on occupied A01 is rejected with 400
+        // 2. Second dine-in order on occupied A01 is rejected with 400 (even by Admin)
         mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dineInPayload)))
                 .andExpect(status().isBadRequest())
@@ -278,6 +301,16 @@ class DineInTableFlowsTest {
                 .andExpect(jsonPath("$.status").value("preparing"))
                 .andExpect(jsonPath("$.driverId").value(nullValue()))
                 .andExpect(jsonPath("$.deliveryStage").value("Bếp đang nấu món cho bàn A01"));
+
+        // Manager marks dishes served to table A01 (unpaid until checkout)
+        mockMvc.perform(put("/api/tables/" + a01.getId() + "/serve")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("served", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.served").value(true))
+                .andExpect(jsonPath("$.order.deliveryProgress").value(80))
+                .andExpect(jsonPath("$.order.paymentStatus").value("pending"))
+                .andExpect(jsonPath("$.order.deliveryStage", containsString("Đã mang món ra bàn A01")));
 
         assertEquals("available", driverRepository.findById(availableDriver.getId()).orElseThrow().getStatus());
         assertTrue(deliveryTripRepository.findByOrderId(orderId).isEmpty());
@@ -297,7 +330,7 @@ class DineInTableFlowsTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("hết hàng")));
 
-        // Append 2 x Trà Đá (30,000đ) -> subtotal & total become 140,000đ
+        // Append 2 x Trà Đá (30,000đ) -> subtotal & total become 140,000đ, kitchen progress resets to 25 (cooking new items)
         mockMvc.perform(post("/api/tables/" + a01.getId() + "/order")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -308,7 +341,8 @@ class DineInTableFlowsTest {
                 .andExpect(jsonPath("$.id").value(orderId))
                 .andExpect(jsonPath("$.items", hasSize(2)))
                 .andExpect(jsonPath("$.subtotal").value(140000.0))
-                .andExpect(jsonPath("$.totalAmount").value(140000.0));
+                .andExpect(jsonPath("$.totalAmount").value(140000.0))
+                .andExpect(jsonPath("$.deliveryProgress").value(25));
 
         // Verify Invoice, InvoiceDetails, PaymentTransaction updated accurately
         List<Invoice> invoices = invoiceRepository.findByOrderId(orderId);
@@ -382,11 +416,11 @@ class DineInTableFlowsTest {
         assertEquals("paid", invoiceRepository.findByOrderId(orderId).get(0).getStatus());
         assertEquals("completed", paymentTransactionRepository.findByOrderId(orderId).get(0).getStatus());
 
-        // Loyalty accrued for customer (140,000 -> 14 points, 1 order)
-        User updatedCustomer = userRepository.findById(customer.getId()).orElseThrow();
-        assertEquals(140000.0, updatedCustomer.getTotalSpent());
-        assertEquals(1, updatedCustomer.getTotalOrders());
-        UserMembership membership = userMembershipRepository.findByUserId(customer.getId()).orElseThrow();
+        // Loyalty accrued for the order's user (adminUser created the POS order: 140,000 -> 14 points, 1 order)
+        User updatedAdmin = userRepository.findById(adminUser.getId()).orElseThrow();
+        assertEquals(140000.0, updatedAdmin.getTotalSpent());
+        assertEquals(1, updatedAdmin.getTotalOrders());
+        UserMembership membership = userMembershipRepository.findByUserId(adminUser.getId()).orElseThrow();
         assertEquals(14.0, membership.getCurrentPoints());
 
         // 8. Cancelling B01's dine-in order frees B01 back to available

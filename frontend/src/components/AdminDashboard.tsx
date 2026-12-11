@@ -8,6 +8,7 @@ import {
   ArrowRight, Clock, CheckCircle2, Search, Store, Wallet
 } from 'lucide-react';
 import { ApiService, ImageService } from '../services/api';
+import { formatOrderCode, formatUserCode } from '../utils/codes';
 import { Pagination } from './Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { DineInTablesPanel } from './DineInTablesPanel';
@@ -3345,7 +3346,7 @@ export function AdminDashboard({
                           <div key={order.id} className="p-3 flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-black text-[#2B170E]">#{order.id}</span>
+                                <span className="font-mono text-xs font-black text-[#2B170E]">{formatOrderCode(order.id, order.orderCode)}</span>
                                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${getOrderStatusBadge(order.status)}`}>
                                   {order.status === 'pending' ? 'Chờ xác nhận' : 'Đang chế biến'}
                                 </span>
@@ -3809,7 +3810,7 @@ export function AdminDashboard({
                                 setSelectedVoucherUserIds(next);
                               }}
                               className="w-4 h-4 accent-[#E74C3C]" />
-                            <span className="text-xs text-[#2D241E]">{u.fullName || u.username || u.email} <span className="text-[#8B7E74]">#{u.id}</span></span>
+                            <span className="text-xs text-[#2D241E]">{u.fullName || u.username || u.email} <span className="text-[#8B7E74] font-mono">#{formatUserCode(u.id, u.userCode)}</span></span>
                           </label>
                         ))
                       )}

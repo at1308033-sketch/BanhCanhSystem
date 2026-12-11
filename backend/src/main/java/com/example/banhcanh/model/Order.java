@@ -1,5 +1,7 @@
 package com.example.banhcanh.model;
 
+import com.example.banhcanh.util.CodeFormatUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -12,6 +14,21 @@ public class Order {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "order_code", length = 30, unique = true)
+    private String orderCode;
+
+    public String getOrderCode() {
+        if (this.orderCode != null && !this.orderCode.isBlank()) {
+            return this.orderCode;
+        }
+        return CodeFormatUtil.formatOrderCode(this.id);
+    }
+
+    @JsonIgnore
+    public String getRawOrderCode() {
+        return this.orderCode;
+    }
 
     @Column(name = "user_id")
     private Long userId;
