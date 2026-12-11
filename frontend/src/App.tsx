@@ -810,7 +810,7 @@ export default function App() {
       rememberMyOrder(savedOrder.id);
       const updatedOrders = [savedOrder, ...orders];
       setOrders(updatedOrders);
-      setPendingCheckoutDetails({ ...details, orderId: Number(savedOrder.id) });
+      setPendingCheckoutDetails({ ...details, orderId: Number(savedOrder.id), totalAmount: savedOrder.totalAmount });
       setPaymentOpen(true);
     } catch (err: any) {
       showToast(err?.message || 'Không thể tạo đơn hàng MoMo', 'error', 'Không thể đặt hàng');
@@ -823,15 +823,8 @@ export default function App() {
   ) => {
     if (!details) return;
 
-    const consumeAppliedVoucher = async () => {
-      if (isBackendConnected && details.appliedVoucherId && /^\d+$/.test(details.appliedVoucherId)) {
-        try {
-          await ApiService.useVoucher(Number(details.appliedVoucherId));
-        } catch {
-          // Best-effort voucher redemption
-        }
-      }
-    };
+    // Voucher consumption is handled atomically server-side inside POST /api/orders (BR-001).
+    const consumeAppliedVoucher = async () => {};
 
     // MoMo orders are already persisted in backend by createMoMoOrder before opening PaymentModal.
     if (method === 'momo' && details.orderId && isBackendConnected) {

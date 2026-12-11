@@ -180,8 +180,9 @@ public class DeliveryTripController {
                     }
                 }
                 case "cancelled" -> {
-                    if (trip.getDriverId() != null) {
-                        driverRepository.findById(trip.getDriverId()).ifPresent(driver -> {
+                    Long cancelledDriverId = trip.getDriverId();
+                    if (cancelledDriverId != null) {
+                        driverRepository.findById(cancelledDriverId).ifPresent(driver -> {
                             driver.setStatus("available");
                             driver.setCurrentTripId(null);
                             driver.setUpdatedAt(now);
@@ -189,13 +190,25 @@ public class DeliveryTripController {
                         });
                     }
                     orderRepository.findById(trip.getOrderId()).ifPresent(order -> {
-                        if ("pending".equals(order.getStatus()) || "preparing".equals(order.getStatus())) {
+                        String oldOrderStatus = order.getStatus();
+                        if ("pending".equals(oldOrderStatus) || "preparing".equals(oldOrderStatus)) {
                             order.setDriverId(null);
                             order.setDeliveryStage("Tài xế hủy chuyến, đơn chờ điều phối tài xế khác");
                             order.setUpdatedAt(now);
                             orderRepository.save(order);
-                            orderLifecycleService.saveHistory(order.getId(), order.getStatus(), order.getStatus(),
+                            orderLifecycleService.saveHistory(order.getId(), oldOrderStatus, oldOrderStatus,
                                     actorId, "Tài xế hủy chuyến, đơn chờ điều phối tài xế khác");
+                        } else if ("shipping".equals(oldOrderStatus)) {
+                            // BR-004: Prevent order getting stuck in shipping when driver cancels after pickup
+                            order.setStatus("preparing");
+                            order.setDriverId(null);
+                            order.setDeliveryProgress(25);
+                            order.setDeliveryStage("Tài xế hủy chuyến khi đang giao, đang điều phối tài xế khác");
+                            order.setUpdatedAt(now);
+                            Order returnedOrder = orderRepository.save(order);
+                            orderLifecycleService.saveHistory(returnedOrder.getId(), oldOrderStatus, "preparing",
+                                    actorId, "Tài xế hủy chuyến khi đang giao, trả về hàng chờ điều phối lại");
+                            orderLifecycleService.autoAssignDriver(returnedOrder, cancelledDriverId);
                         }
                     });
                 }

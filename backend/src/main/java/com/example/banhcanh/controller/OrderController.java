@@ -48,6 +48,21 @@ public class OrderController {
     @Autowired
     private DiningTableRepository diningTableRepository;
 
+    @Autowired
+    private DeliveryAreaRepository deliveryAreaRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private MembershipTierRepository membershipTierRepository;
+
+    @Autowired
+    private MembershipVoucherRepository membershipVoucherRepository;
+
+    private static final double FREE_SHIP_THRESHOLD = 150000.0;
+    private static final double DEFAULT_SHIPPING_FEE = 15000.0;
+
     @GetMapping
     public List<Order> getAllOrders() {
         return orderRepository.findAll();
@@ -168,6 +183,7 @@ public class OrderController {
             return ResponseEntity.badRequest().body(Map.of("error", "Đơn hàng phải có ít nhất một món ăn"));
         }
 
+        LocalDateTime now = LocalDateTime.now();
         double computedItemsSubtotal = 0.0;
         for (OrderItem item : order.getItems()) {
             if (item.getQuantity() == null || item.getQuantity() <= 0) {
@@ -183,9 +199,8 @@ public class OrderController {
                     if (item.getProductName() == null || item.getProductName().isBlank()) {
                         item.setProductName(product.getName());
                     }
-                    if (item.getPrice() == null) {
-                        item.setPrice(product.getPrice());
-                    }
+                    // BR-001: Authoritative server-side unit price from Product table
+                    item.setPrice(product.getPrice());
                 }
             }
             if (item.getProductName() == null || item.getProductName().isBlank()) {
@@ -194,31 +209,9 @@ public class OrderController {
             if (item.getPrice() == null || item.getPrice() < 0) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Đơn giá món ăn không hợp lệ"));
             }
-            double itemSub = (item.getSubtotal() != null && item.getSubtotal() > 0)
-                    ? item.getSubtotal()
-                    : (item.getPrice() * item.getQuantity());
+            double itemSub = item.getPrice() * item.getQuantity();
             item.setSubtotal(itemSub);
             computedItemsSubtotal += itemSub;
-        }
-
-        if (order.getDiscountId() != null) {
-            Promotion promo = promotionRepository.findById(order.getDiscountId()).orElse(null);
-            if (promo != null) {
-                LocalDateTime now = LocalDateTime.now();
-                if (Boolean.FALSE.equals(promo.getIsActive())) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi hiện không còn hiệu lực"));
-                }
-                if ((promo.getStartDate() != null && now.isBefore(promo.getStartDate()))
-                        || (promo.getEndDate() != null && now.isAfter(promo.getEndDate()))) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi đã hết hạn hoặc chưa áp dụng"));
-                }
-                int usedCount = promo.getUsedCount() != null ? promo.getUsedCount() : 0;
-                if (promo.getUsageLimit() != null && promo.getUsageLimit() > 0 && usedCount >= promo.getUsageLimit()) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi đã hết lượt sử dụng"));
-                }
-                promo.setUsedCount(usedCount + 1);
-                promotionRepository.save(promo);
-            }
         }
 
         // If authenticated, always bind to JWT userId; if guest, force null so userId cannot be forged.
@@ -236,31 +229,114 @@ public class OrderController {
             order.setPaymentMethod("cod");
         }
 
-        double subtotal = (order.getSubtotal() != null && order.getSubtotal() > 0)
-                ? order.getSubtotal()
-                : computedItemsSubtotal;
-        subtotal = Math.max(0.0, subtotal);
-        double discount = order.getDiscountAmount() != null ? Math.max(0.0, order.getDiscountAmount()) : 0.0;
-        double membershipDiscount = order.getMembershipDiscount() != null ? Math.max(0.0, order.getMembershipDiscount()) : 0.0;
+        double subtotal = Math.max(0.0, computedItemsSubtotal);
+
+        // BR-001: Server-side shipping fee calculation
         boolean isNoShipping = "pickup".equals(orderType) || "takeaway".equals(orderType) || "dine-in".equals(orderType);
         double shipping;
-        if (isNoShipping) {
+        if (isNoShipping || subtotal >= FREE_SHIP_THRESHOLD) {
             shipping = 0.0;
-            order.setShippingFee(0.0);
-            order.setDeliveryFee(0.0);
+        } else if (order.getDeliveryAreaId() != null) {
+            DeliveryArea area = deliveryAreaRepository.findById(order.getDeliveryAreaId())
+                    .filter(a -> Boolean.TRUE.equals(a.getIsActive()))
+                    .orElse(null);
+            shipping = (area != null && area.getBaseFee() != null) ? Math.max(0.0, area.getBaseFee()) : DEFAULT_SHIPPING_FEE;
         } else {
-            shipping = order.getShippingFee() != null ? Math.max(0.0, order.getShippingFee()) : 0.0;
-            order.setShippingFee(shipping);
-            if (order.getDeliveryFee() == null || order.getDeliveryFee() < 0) {
-                order.setDeliveryFee(shipping);
+            shipping = DEFAULT_SHIPPING_FEE;
+        }
+        order.setShippingFee(shipping);
+        order.setDeliveryFee(shipping);
+
+        // BR-001: Server-side promotion validation & discount calculation
+        double promoDiscount = 0.0;
+        if (order.getDiscountId() != null) {
+            Promotion promo = promotionRepository.findById(order.getDiscountId()).orElse(null);
+            if (promo == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi không tồn tại"));
+            }
+            if (Boolean.FALSE.equals(promo.getIsActive())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi hiện không còn hiệu lực"));
+            }
+            if ((promo.getStartDate() != null && now.isBefore(promo.getStartDate()))
+                    || (promo.getEndDate() != null && now.isAfter(promo.getEndDate()))) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi đã hết hạn hoặc chưa áp dụng"));
+            }
+            int usedCount = promo.getUsedCount() != null ? promo.getUsedCount() : 0;
+            if (promo.getUsageLimit() != null && promo.getUsageLimit() > 0 && usedCount >= promo.getUsageLimit()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Mã khuyến mãi đã hết lượt sử dụng"));
+            }
+            double minOrder = promo.getMinOrderAmount() != null ? promo.getMinOrderAmount() : 0.0;
+            if (minOrder > 0 && subtotal < minOrder) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã khuyến mãi"));
+            }
+
+            if ("FREESHIP".equalsIgnoreCase(promo.getCode())) {
+                promoDiscount = shipping;
+            } else if ("percentage".equalsIgnoreCase(promo.getDiscountType())) {
+                double pct = promo.getDiscountValue() != null ? promo.getDiscountValue() : 0.0;
+                promoDiscount = Math.round(subtotal * pct / 100.0);
+                if (promo.getMaxDiscount() != null && promo.getMaxDiscount() > 0 && promoDiscount > promo.getMaxDiscount()) {
+                    promoDiscount = promo.getMaxDiscount();
+                }
+            } else {
+                promoDiscount = promo.getDiscountValue() != null ? Math.max(0.0, promo.getDiscountValue()) : 0.0;
+            }
+            promo.setUsedCount(usedCount + 1);
+            promotionRepository.save(promo);
+        }
+
+        // BR-001: Server-side membership tier auto-discount
+        double membershipDiscount = 0.0;
+        if (principal != null) {
+            User buyer = userRepository.findById(principal.userId()).orElse(null);
+            if (buyer != null && buyer.getMembershipTierId() != null) {
+                MembershipTier tier = membershipTierRepository.findById(buyer.getMembershipTierId())
+                        .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
+                        .orElse(null);
+                if (tier != null && tier.getAutoDiscountPercent() != null && tier.getAutoDiscountPercent() > 0) {
+                    membershipDiscount = Math.round(subtotal * tier.getAutoDiscountPercent() / 100.0);
+                }
             }
         }
-        order.setSubtotal(subtotal);
-        order.setDiscountAmount(discount);
-        order.setMembershipDiscount(membershipDiscount);
-        if (isNoShipping || order.getTotalAmount() == null || order.getTotalAmount() < 0) {
-            order.setTotalAmount(Math.max(0.0, subtotal - discount - membershipDiscount + shipping));
+
+        // BR-001: Server-side membership voucher ownership, validation & atomic consumption
+        double voucherDiscount = 0.0;
+        if (order.getMembershipVoucherId() != null) {
+            if (principal == null) {
+                return ResponseEntity.status(401).body(Map.of("error", "Cần đăng nhập để sử dụng voucher thành viên"));
+            }
+            MembershipVoucher voucher = membershipVoucherRepository.findById(order.getMembershipVoucherId()).orElse(null);
+            if (voucher == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Không tìm thấy voucher thành viên"));
+            }
+            if (!principal.userId().equals(voucher.getUserId())) {
+                return ResponseEntity.status(403).body(Map.of("error", "Voucher không thuộc tài khoản của bạn"));
+            }
+            if (!"available".equalsIgnoreCase(voucher.getStatus())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Voucher đã được sử dụng hoặc không còn khả dụng"));
+            }
+            if (voucher.getExpiresAt() != null && now.isAfter(voucher.getExpiresAt())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Voucher đã hết hạn sử dụng"));
+            }
+            double minOrder = voucher.getMinOrderAmount() != null ? voucher.getMinOrderAmount() : 0.0;
+            if (minOrder > 0 && subtotal < minOrder) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Đơn hàng chưa đạt giá trị tối thiểu để sử dụng voucher"));
+            }
+            double pct = voucher.getDiscountPercent() != null ? voucher.getDiscountPercent() : 0.0;
+            voucherDiscount = Math.round(subtotal * pct / 100.0);
+            if (voucher.getMaxDiscount() != null && voucher.getMaxDiscount() > 0 && voucherDiscount > voucher.getMaxDiscount()) {
+                voucherDiscount = voucher.getMaxDiscount();
+            }
+            voucher.setStatus("used");
+            voucher.setUsedAt(now);
+            membershipVoucherRepository.save(voucher);
         }
+
+        double totalDiscount = promoDiscount + voucherDiscount;
+        order.setSubtotal(subtotal);
+        order.setDiscountAmount(totalDiscount);
+        order.setMembershipDiscount(membershipDiscount);
+        order.setTotalAmount(Math.max(0.0, subtotal + shipping - totalDiscount - membershipDiscount));
 
         order.setDeliveryProgress(10);
         if ("dine-in".equals(orderType) && selectedTable != null) {
@@ -271,7 +347,6 @@ public class OrderController {
             order.setDeliveryStage("Đã nhận đơn, đang chờ quán xác nhận");
         }
 
-        LocalDateTime now = LocalDateTime.now();
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
         Order saved = orderRepository.save(order);
@@ -348,7 +423,7 @@ public class OrderController {
                 return ResponseEntity.status(403).body(Map.of("error", "Bạn không có quyền cập nhật trạng thái đơn hàng này"));
             }
 
-            String transitionError = orderLifecycleService.validateOrderTransition(order.getStatus(), status);
+            String transitionError = orderLifecycleService.validateOrderTransition(order, status);
             if (transitionError != null) {
                 return ResponseEntity.badRequest().body(Map.of("error", transitionError));
             }

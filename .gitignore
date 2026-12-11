@@ -23,4 +23,5 @@ frontend/coverage/
 .idea/
 .agent-memory/
 .agents/
+.aiteam/
 AGENTS.md

@@ -1,0 +1,8 @@
+# AITEAM:BEGIN (sinh tự động — đừng sửa tay)
+.aiteam/framework/
+.aiteam/generated/
+.aiteam/skills/
+.aiteam/prompts/
+.aiteam/MODEL_PLAN.md
+.agents/skills/aiteam*/
+# AITEAM:END

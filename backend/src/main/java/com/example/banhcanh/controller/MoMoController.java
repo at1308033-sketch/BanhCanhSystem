@@ -1,5 +1,6 @@
 package com.example.banhcanh.controller;
 
+import com.example.banhcanh.model.Order;
 import com.example.banhcanh.model.PaymentTransaction;
 import com.example.banhcanh.repository.OrderRepository;
 import com.example.banhcanh.repository.PaymentTransactionRepository;
@@ -54,15 +55,28 @@ public class MoMoController {
     @Value("${momo.allow-mock:false}")
     private boolean allowMock;
 
+    @Transactional
     @PostMapping("/momo/create")
     public ResponseEntity<?> createMoMoPayment(@RequestBody Map<String, Object> body) {
         try {
-            if (body == null || body.get("orderId") == null || body.get("amount") == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "orderId và amount là bắt buộc"));
+            if (body == null || body.get("orderId") == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "orderId là bắt buộc"));
             }
             Long orderId = Long.valueOf(body.get("orderId").toString());
-            double amount = Double.parseDouble(body.get("amount").toString());
-            String orderInfo = body.getOrDefault("orderInfo", "Thanh toan don hang").toString();
+            Order order = orderRepository.findById(orderId).orElse(null);
+            if (order == null) {
+                return ResponseEntity.status(404).body(Map.of("error", "Không tìm thấy đơn hàng #" + orderId));
+            }
+            if ("cancelled".equalsIgnoreCase(order.getStatus())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Đơn hàng đã bị hủy, không thể thanh toán"));
+            }
+            if ("paid".equalsIgnoreCase(order.getPaymentStatus())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Đơn hàng này đã được thanh toán"));
+            }
+
+            // BR-002: Authoritative amount from Order in DB (never trust client-supplied amount)
+            double amount = order.getTotalAmount() != null ? Math.max(0.0, order.getTotalAmount()) : 0.0;
+            String orderInfo = body.getOrDefault("orderInfo", "Thanh toan don hang #" + orderId).toString();
 
             boolean hasSecret = secretKey != null && !secretKey.isBlank();
             if (!hasSecret && !allowMock) {
@@ -95,14 +109,20 @@ public class MoMoController {
                     ? hmacSha256(secretKey, rawSignature)
                     : "mock_signature_" + UUID.randomUUID().toString().substring(0, 8);
 
-            PaymentTransaction tx = new PaymentTransaction();
+            // BR-002: Reuse existing pending transaction for this order instead of creating duplicates
+            PaymentTransaction tx = paymentTransactionRepository.findByOrderId(orderId).stream()
+                    .filter(t -> "pending".equalsIgnoreCase(t.getStatus()))
+                    .findFirst()
+                    .orElseGet(PaymentTransaction::new);
             tx.setOrderId(orderId);
             tx.setTransactionCode(orderCode);
             tx.setPaymentMethod("momo");
             tx.setAmount(amount);
             tx.setStatus("pending");
             tx.setGateway("MoMo");
-            tx.setCreatedAt(LocalDateTime.now());
+            if (tx.getCreatedAt() == null) {
+                tx.setCreatedAt(LocalDateTime.now());
+            }
             paymentTransactionRepository.save(tx);
 
             String payUrl = allowMock ? returnUrl + "&mockPayment=true" : returnUrl;

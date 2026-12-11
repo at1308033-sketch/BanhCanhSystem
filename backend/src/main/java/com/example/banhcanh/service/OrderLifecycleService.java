@@ -62,6 +62,34 @@ public class OrderLifecycleService {
     @Autowired
     private DiningTableRepository diningTableRepository;
 
+    @Autowired
+    private PromotionRepository promotionRepository;
+
+    @Autowired
+    private MembershipVoucherRepository membershipVoucherRepository;
+
+    public String validateOrderTransition(Order order, String newStatus) {
+        String baseError = validateOrderTransition(order.getStatus(), newStatus);
+        if (baseError != null) {
+            return baseError;
+        }
+        String current = order.getStatus() != null ? order.getStatus() : "pending";
+        if (current.equals(newStatus)) {
+            return null;
+        }
+        // BR-002: Unpaid MoMo orders cannot move into kitchen preparation
+        if ("preparing".equals(newStatus)
+                && "momo".equalsIgnoreCase(order.getPaymentMethod())
+                && !"paid".equalsIgnoreCase(order.getPaymentStatus())) {
+            return "Đơn thanh toán MoMo chưa hoàn tất thanh toán, không thể chuyển sang chế biến";
+        }
+        // BR-004: Delivery orders cannot skip shipping (preparing -> completed is only for pickup/dine-in)
+        if ("preparing".equals(current) && "completed".equals(newStatus) && !isNonDeliveryOrder(order)) {
+            return "Đơn giao hàng phải qua bước 'Đang giao hàng' trước khi hoàn thành";
+        }
+        return null;
+    }
+
     public String validateOrderTransition(String currentStatus, String newStatus) {
         if (!VALID_ORDER_STATUSES.contains(newStatus)) {
             return "Trạng thái không hợp lệ: " + newStatus;
@@ -232,7 +260,9 @@ public class OrderLifecycleService {
                 int currentDeliveries = driver.getTotalDeliveries() != null ? driver.getTotalDeliveries() : 0;
                 driver.setTotalDeliveries(currentDeliveries + 1);
                 driver.setUpdatedAt(now);
-                driverRepository.save(driver);
+                Driver availableDriver = driverRepository.save(driver);
+                // BR-004: Immediately dispatch oldest waiting delivery order to newly available driver
+                dispatchNextWaitingOrder(availableDriver);
             });
         }
 
@@ -303,6 +333,27 @@ public class OrderLifecycleService {
             }
         }
 
+        // BR-003: Refund promotion usage count and membership voucher when cancelling an order
+        if (saved.getDiscountId() != null) {
+            promotionRepository.findById(saved.getDiscountId()).ifPresent(promo -> {
+                int used = promo.getUsedCount() != null ? promo.getUsedCount() : 0;
+                if (used > 0) {
+                    promo.setUsedCount(used - 1);
+                    promotionRepository.save(promo);
+                }
+            });
+        }
+        if (saved.getMembershipVoucherId() != null) {
+            membershipVoucherRepository.findById(saved.getMembershipVoucherId()).ifPresent(voucher -> {
+                if ("used".equalsIgnoreCase(voucher.getStatus())
+                        && (voucher.getExpiresAt() == null || voucher.getExpiresAt().isAfter(now))) {
+                    voucher.setStatus("available");
+                    voucher.setUsedAt(null);
+                    membershipVoucherRepository.save(voucher);
+                }
+            });
+        }
+
         saveHistory(saved.getId(), oldStatus, "cancelled", actorUserId,
                 notes != null ? notes : "Đơn hàng đã bị hủy");
 
@@ -310,12 +361,17 @@ public class OrderLifecycleService {
     }
 
     public void autoAssignDriver(Order order) {
+        autoAssignDriver(order, null);
+    }
+
+    public void autoAssignDriver(Order order, Long excludeDriverId) {
         if (order.getDriverId() != null || isNonDeliveryOrder(order)) {
             return;
         }
 
         List<Driver> candidates = driverRepository.findByStatus("available").stream()
                 .filter(d -> Boolean.TRUE.equals(d.getIsActive()))
+                .filter(d -> excludeDriverId == null || !excludeDriverId.equals(d.getId()))
                 .sorted(Comparator
                         .comparingDouble((Driver d) -> d.getRating() != null ? d.getRating() : 5.0).reversed()
                         .thenComparingInt(d -> d.getTotalDeliveries() != null ? d.getTotalDeliveries() : 0)
@@ -326,8 +382,26 @@ public class OrderLifecycleService {
             return;
         }
 
+        assignDriverToOrder(order, candidates.get(0), "Tự động giao tài xế #");
+    }
+
+    @Transactional
+    public Optional<Order> dispatchNextWaitingOrder(Driver driver) {
+        if (driver == null || !Boolean.TRUE.equals(driver.getIsActive()) || !"available".equals(driver.getStatus())) {
+            return Optional.empty();
+        }
+        List<Order> waiting = orderRepository.findByStatusAndDriverIdIsNullOrderByCreatedAtAsc("preparing");
+        for (Order candidate : waiting) {
+            if (!isNonDeliveryOrder(candidate)) {
+                assignDriverToOrder(candidate, driver, "Tự động điều phối đơn chờ cho tài xế #");
+                return Optional.of(candidate);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private void assignDriverToOrder(Order order, Driver driver, String historyPrefix) {
         LocalDateTime now = LocalDateTime.now();
-        Driver driver = candidates.get(0);
 
         DeliveryTrip trip = new DeliveryTrip();
         trip.setOrderId(order.getId());
@@ -352,7 +426,7 @@ public class OrderLifecycleService {
                 ? driver.getName()
                 : ("Tài xế #" + driver.getId());
         saveHistory(order.getId(), order.getStatus(), order.getStatus(), driver.getId(),
-                "Tự động giao tài xế #" + driver.getId() + " - " + driverLabel);
+                historyPrefix + driver.getId() + " - " + driverLabel);
     }
 
     public void saveHistory(Long orderId, String oldStatus, String newStatus, Long changedBy, String notes) {

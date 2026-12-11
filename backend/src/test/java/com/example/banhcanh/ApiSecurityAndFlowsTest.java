@@ -324,6 +324,17 @@ class ApiSecurityAndFlowsTest {
                         .header("Authorization", "Bearer " + customer2Token))
                 .andExpect(status().isForbidden());
 
+        // BR-002: Unpaid MoMo order cannot enter preparing before payment is confirmed
+        mockMvc.perform(put("/api/orders/" + orderId + "/status?status=preparing")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("MoMo")));
+
+        // Mark MoMo order as paid (simulating verified gateway callback/IPN), then admin moves to preparing
+        Order paidOrder = orderRepository.findById(orderId).orElseThrow();
+        paidOrder.setPaymentStatus("paid");
+        orderRepository.save(paidOrder);
+
         // Admin moves order to preparing (auto-assigns available driverRecord)
         mockMvc.perform(put("/api/orders/" + orderId + "/status?status=preparing")
                         .header("Authorization", "Bearer " + adminToken))

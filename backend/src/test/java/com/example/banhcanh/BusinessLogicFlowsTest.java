@@ -514,4 +514,267 @@ class BusinessLogicFlowsTest {
                 .andExpect(jsonPath("$.shippingFee").value(15000.0))
                 .andExpect(jsonPath("$.isFreeShip").value(false));
     }
+
+    @Test
+    void br001RecomputesAuthoritativePricesShippingPromoAndVoucherServerSide() throws Exception {
+        Product bowl = new Product();
+        bowl.setName("Bánh Canh Cá Lóc Đặc Biệt");
+        bowl.setPrice(60000.0);
+        bowl.setIsAvailable(true);
+        bowl = productRepository.save(bowl);
+
+        DeliveryArea area = new DeliveryArea();
+        area.setName("Thủ Đức");
+        area.setCenterLat(10.85);
+        area.setCenterLng(106.77);
+        area.setRadiusKm(8.0);
+        area.setBaseFee(20000.0);
+        area.setFeePerKm(4000.0);
+        area.setMaxDistanceKm(15.0);
+        area.setIsActive(true);
+        area = deliveryAreaRepository.save(area);
+
+        Promotion promo = new Promotion();
+        promo.setCode("SALE10");
+        promo.setName("Giảm 10%");
+        promo.setDiscountType("percentage");
+        promo.setDiscountValue(10.0);
+        promo.setMaxDiscount(15000.0);
+        promo.setMinOrderAmount(50000.0);
+        promo.setUsageLimit(5);
+        promo.setUsedCount(0);
+        promo.setStartDate(LocalDateTime.now().minusHours(1));
+        promo.setEndDate(LocalDateTime.now().plusDays(1));
+        promo.setIsActive(true);
+        promo = promotionRepository.save(promo);
+
+        MembershipTier vipTier = new MembershipTier();
+        vipTier.setName("vip");
+        vipTier.setDisplayName("VIP");
+        vipTier.setAutoDiscountPercent(5.0);
+        vipTier.setIsActive(true);
+        vipTier = membershipTierRepository.save(vipTier);
+        customer.setMembershipTierId(vipTier.getId());
+        userRepository.save(customer);
+
+        MembershipVoucher myVoucher = new MembershipVoucher();
+        myVoucher.setUserId(customer.getId());
+        myVoucher.setTierId(vipTier.getId());
+        myVoucher.setCode("VOUCHER-CUST1");
+        myVoucher.setDiscountPercent(10.0);
+        myVoucher.setMaxDiscount(20000.0);
+        myVoucher.setMinOrderAmount(50000.0);
+        myVoucher.setStatus("available");
+        myVoucher.setExpiresAt(LocalDateTime.now().plusDays(7));
+        myVoucher = membershipVoucherRepository.save(myVoucher);
+
+        User otherCustomer = createUser("khach2", "khach2@test.com", "customer");
+        MembershipVoucher otherVoucher = new MembershipVoucher();
+        otherVoucher.setUserId(otherCustomer.getId());
+        otherVoucher.setTierId(vipTier.getId());
+        otherVoucher.setCode("VOUCHER-OTHER");
+        otherVoucher.setDiscountPercent(50.0);
+        otherVoucher.setMaxDiscount(50000.0);
+        otherVoucher.setStatus("available");
+        otherVoucher.setExpiresAt(LocalDateTime.now().plusDays(7));
+        otherVoucher = membershipVoucherRepository.save(otherVoucher);
+
+        // Using another user's voucher must be rejected with 403
+        Map<String, Object> stolenVoucherPayload = baseOrderPayload("delivery", "10 Võ Văn Ngân", List.of(
+                Map.of("productId", bowl.getId(), "productName", bowl.getName(), "quantity", 2, "price", 1.0, "subtotal", 2.0)
+        ));
+        stolenVoucherPayload.put("membershipVoucherId", otherVoucher.getId());
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(stolenVoucherPayload)))
+                .andExpect(status().isForbidden());
+
+        // Tampered prices (price=1, totalAmount=1, discountAmount=999999) must be overridden by server math:
+        // subtotal = 60,000 * 2 = 120,000; shipping = 20,000 (<150k); promo = 10% = 12,000;
+        // voucher = 10% = 12,000; membership = 5% = 6,000 -> total = 120,000 + 20,000 - 24,000 - 6,000 = 110,000
+        Map<String, Object> tampered = baseOrderPayload("delivery", "10 Võ Văn Ngân", List.of(
+                Map.of("productId", bowl.getId(), "productName", bowl.getName(), "quantity", 2, "price", 1.0, "subtotal", 2.0)
+        ));
+        tampered.put("deliveryAreaId", area.getId());
+        tampered.put("discountId", promo.getId());
+        tampered.put("membershipVoucherId", myVoucher.getId());
+        tampered.put("discountAmount", 999999.0);
+        tampered.put("membershipDiscount", 999999.0);
+        tampered.put("shippingFee", 0.0);
+        tampered.put("totalAmount", 1.0);
+
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(tampered)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotal").value(120000.0))
+                .andExpect(jsonPath("$.shippingFee").value(20000.0))
+                .andExpect(jsonPath("$.discountAmount").value(24000.0))
+                .andExpect(jsonPath("$.membershipDiscount").value(6000.0))
+                .andExpect(jsonPath("$.totalAmount").value(110000.0));
+
+        // Voucher atomically marked as used
+        MembershipVoucher usedVoucher = membershipVoucherRepository.findById(myVoucher.getId()).orElseThrow();
+        assertEquals("used", usedVoucher.getStatus());
+        assertNotNull(usedVoucher.getUsedAt());
+    }
+
+    @Test
+    void br002MomoReusesSingleTransactionAndBlocksUnpaidPreparing() throws Exception {
+        Map<String, Object> payload = baseOrderPayload("delivery", "50 Lê Văn Việt", List.of(
+                Map.of("productName", "Bánh Canh Cá Lóc", "quantity", 2, "price", 60000.0, "subtotal", 120000.0)
+        ));
+        payload.put("paymentMethod", "momo");
+
+        MvcResult created = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmount").value(135000.0))
+                .andReturn();
+        long orderId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        // Initially 1 pending transaction created with order
+        assertEquals(1, paymentTransactionRepository.findByOrderId(orderId).size());
+
+        // Unpaid MoMo order cannot move to preparing
+        mockMvc.perform(put("/api/orders/" + orderId + "/status?status=preparing")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("MoMo")));
+
+        // Cancel order -> calling /momo/create on cancelled order must return 400
+        mockMvc.perform(put("/api/orders/" + orderId + "/status?status=cancelled")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/payments/momo/create")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("orderId", orderId, "amount", 1.0))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("hủy")));
+    }
+
+    @Test
+    void br003CancellingOrderRefundsPromotionUsedCountAndMembershipVoucher() throws Exception {
+        Promotion promo = new Promotion();
+        promo.setCode("REFUND1");
+        promo.setName("Giảm 10k");
+        promo.setDiscountType("fixed_amount");
+        promo.setDiscountValue(10000.0);
+        promo.setUsageLimit(1);
+        promo.setUsedCount(0);
+        promo.setStartDate(LocalDateTime.now().minusHours(1));
+        promo.setEndDate(LocalDateTime.now().plusDays(1));
+        promo.setIsActive(true);
+        promo = promotionRepository.save(promo);
+
+        MembershipTier tier = new MembershipTier();
+        tier.setName("loyal");
+        tier.setDisplayName("Thân thiết");
+        tier.setIsActive(true);
+        tier = membershipTierRepository.save(tier);
+
+        MembershipVoucher voucher = new MembershipVoucher();
+        voucher.setUserId(customer.getId());
+        voucher.setTierId(tier.getId());
+        voucher.setCode("VOUCHER-REFUND");
+        voucher.setDiscountPercent(10.0);
+        voucher.setMaxDiscount(15000.0);
+        voucher.setStatus("available");
+        voucher.setExpiresAt(LocalDateTime.now().plusDays(5));
+        voucher = membershipVoucherRepository.save(voucher);
+
+        Map<String, Object> payload = baseOrderPayload("pickup", null, List.of(
+                Map.of("productName", "Bánh Canh Cá Lóc", "quantity", 2, "price", 60000.0, "subtotal", 120000.0)
+        ));
+        payload.put("discountId", promo.getId());
+        payload.put("membershipVoucherId", voucher.getId());
+
+        MvcResult created = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long orderId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        assertEquals(1, promotionRepository.findById(promo.getId()).orElseThrow().getUsedCount());
+        assertEquals("used", membershipVoucherRepository.findById(voucher.getId()).orElseThrow().getStatus());
+
+        // Customer cancels pending order -> promo usedCount & voucher both refunded
+        mockMvc.perform(put("/api/orders/" + orderId + "/status?status=cancelled")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isOk());
+
+        assertEquals(0, promotionRepository.findById(promo.getId()).orElseThrow().getUsedCount());
+        MembershipVoucher refunded = membershipVoucherRepository.findById(voucher.getId()).orElseThrow();
+        assertEquals("available", refunded.getStatus());
+        assertNull(refunded.getUsedAt());
+    }
+
+    @Test
+    void br004DispatchesWaitingOrderWhenDriverBecomesFreeAndBlocksDeliverySkippingShipping() throws Exception {
+        // Put both active drivers offline so order1 enters preparing with no available driver
+        highRatingDriver.setStatus("offline");
+        lowRatingDriver.setStatus("offline");
+        driverRepository.save(highRatingDriver);
+        driverRepository.save(lowRatingDriver);
+
+        Map<String, Object> payload = baseOrderPayload("delivery", "99 Hoàng Diệu 2", List.of(
+                Map.of("productName", "Bánh Canh Cá Lóc", "quantity", 2, "price", 60000.0, "subtotal", 120000.0)
+        ));
+        MvcResult created = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long orderId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        // Moves to preparing without any driver -> driverId is null
+        mockMvc.perform(put("/api/orders/" + orderId + "/status?status=preparing")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.driverId").value(nullValue()));
+
+        // Delivery order CANNOT skip shipping (preparing -> completed rejected with 400)
+        mockMvc.perform(put("/api/orders/" + orderId + "/status?status=completed")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("Đang giao hàng")));
+
+        // highRatingDriver switches online (available) -> waiting order is automatically dispatched!
+        mockMvc.perform(put("/api/drivers/" + highRatingDriver.getId() + "/status?status=available")
+                        .header("Authorization", "Bearer " + driver2Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("busy"));
+
+        Order dispatched = orderRepository.findById(orderId).orElseThrow();
+        assertEquals(highRatingDriver.getId(), dispatched.getDriverId());
+
+        // Bring lowRatingDriver online, highRatingDriver picks up (shipping) then cancels trip ->
+        // order returns to preparing and auto-assigns to lowRatingDriver (excluding cancelling driver)!
+        DeliveryTrip trip1 = deliveryTripRepository.findByOrderId(orderId).get(0);
+        mockMvc.perform(put("/api/delivery-trips/" + trip1.getId() + "/status?status=accepted")
+                        .header("Authorization", "Bearer " + driver2Token))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/delivery-trips/" + trip1.getId() + "/status?status=picked_up")
+                        .header("Authorization", "Bearer " + driver2Token))
+                .andExpect(status().isOk());
+        assertEquals("shipping", orderRepository.findById(orderId).orElseThrow().getStatus());
+
+        lowRatingDriver.setStatus("available");
+        driverRepository.save(lowRatingDriver);
+
+        mockMvc.perform(put("/api/delivery-trips/" + trip1.getId() + "/status?status=cancelled")
+                        .header("Authorization", "Bearer " + driver2Token))
+                .andExpect(status().isOk());
+
+        Order reassigned = orderRepository.findById(orderId).orElseThrow();
+        assertEquals("preparing", reassigned.getStatus());
+        assertEquals(lowRatingDriver.getId(), reassigned.getDriverId());
+    }
 }

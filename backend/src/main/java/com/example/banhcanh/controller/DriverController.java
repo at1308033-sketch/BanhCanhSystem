@@ -7,6 +7,7 @@ import com.example.banhcanh.repository.DriverRepository;
 import com.example.banhcanh.repository.DeliveryTripRepository;
 import com.example.banhcanh.repository.UserRepository;
 import com.example.banhcanh.security.AuthenticatedUser;
+import com.example.banhcanh.service.OrderLifecycleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,9 @@ public class DriverController {
 
     @Autowired
     private DeliveryTripRepository tripRepository;
+
+    @Autowired
+    private OrderLifecycleService orderLifecycleService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -175,7 +179,13 @@ public class DriverController {
                     "error", "Tài xế đang có chuyến giao hàng chưa hoàn tất, không thể đổi trạng thái"));
             }
             driver.setStatus(status);
-            return ResponseEntity.ok(driverRepository.save(driver));
+            Driver savedDriver = driverRepository.save(driver);
+            if ("available".equals(status)) {
+                // BR-004: Automatically dispatch oldest waiting preparing delivery order to newly available driver
+                orderLifecycleService.dispatchNextWaitingOrder(savedDriver);
+                savedDriver = driverRepository.findById(savedDriver.getId()).orElse(savedDriver);
+            }
+            return ResponseEntity.ok(savedDriver);
         }).orElse(ResponseEntity.notFound().build());
     }
 
