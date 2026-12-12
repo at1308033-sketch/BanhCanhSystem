@@ -113,4 +113,60 @@ describe('ProductCard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Vui lòng chọn: Loại Sợi/);
     expect(onAddToCart).not.toHaveBeenCalled();
   });
+
+  it('never allows standalone Đồ Ăn Kèm product to be added directly to cart', () => {
+    const onAddToCart = vi.fn();
+    const sideProduct: Product = {
+      id: '99',
+      name: 'Bánh Quẩy Giòn (2 Cái)',
+      description: 'Quẩy chiên giòn',
+      price: 6000,
+      categoryName: 'Đồ Ăn Kèm',
+      isBestSeller: false,
+      isAvailable: true,
+      imageUrl: '',
+      preparationTime: 3,
+    };
+    render(<ProductCard {...defaultProps} product={sideProduct} onAddToCart={onAddToCart} />);
+    expect(screen.getByText('Chỉ gọi kèm món chính')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thêm/i })).not.toBeInTheDocument();
+    expect(onAddToCart).not.toHaveBeenCalled();
+  });
+
+  it('allows attaching side add-ons inside main dish customization modal and includes their price', () => {
+    const onAddToCart = vi.fn();
+    const sideAddons: Product[] = [
+      {
+        id: '99',
+        name: 'Bánh Quẩy Giòn (2 Cái)',
+        description: 'Quẩy chiên giòn',
+        price: 6000,
+        categoryName: 'Đồ Ăn Kèm',
+        isBestSeller: false,
+        isAvailable: true,
+        imageUrl: '',
+        preparationTime: 3,
+      },
+    ];
+    render(
+      <ProductCard
+        {...defaultProps}
+        onAddToCart={onAddToCart}
+        productOptions={mockOptions}
+        sideAddonProducts={sideAddons}
+      />
+    );
+    fireEvent.click(screen.getByText('Thêm'));
+    fireEvent.click(screen.getByText('Sợi bánh thường'));
+    fireEvent.click(screen.getByText('Bánh Quẩy Giòn (2 Cái)'));
+    expect(screen.getByText(/Xác Nhận Thêm \(71\.000 đ\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Xác Nhận Thêm/));
+    expect(onAddToCart).toHaveBeenCalledWith(
+      mockProduct,
+      'Sợi bánh thường',
+      '',
+      [sideAddons[0]],
+      expect.any(Array)
+    );
+  });
 });

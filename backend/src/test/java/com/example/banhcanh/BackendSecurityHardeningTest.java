@@ -50,6 +50,8 @@ class BackendSecurityHardeningTest {
     @Autowired private ReviewRepository reviewRepository;
     @Autowired private MembershipVoucherRepository membershipVoucherRepository;
     @Autowired private UserMembershipRepository userMembershipRepository;
+    @Autowired private ProductRepository productRepository;
+    @Autowired private CategoryRepository categoryRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtUtil jwtUtil;
 
@@ -589,5 +591,81 @@ class BackendSecurityHardeningTest {
                         .header("Authorization", "Bearer " + seqToken1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void blocksStandaloneSideAddonOrdersButAllowsAttachedSideAddonsWithMainDish() throws Exception {
+        Category mainCat = categoryRepository.findAll().stream()
+                .filter(c -> "banh-canh-ca-loc".equalsIgnoreCase(c.getSlug()))
+                .findFirst()
+                .orElseGet(() -> {
+                    Category c = new Category();
+                    c.setName("Bánh Canh Cá Lóc");
+                    c.setSlug("banh-canh-ca-loc");
+                    c.setIsActive(true);
+                    return categoryRepository.save(c);
+                });
+        Category sideCat = categoryRepository.findAll().stream()
+                .filter(c -> "do-an-kem".equalsIgnoreCase(c.getSlug()))
+                .findFirst()
+                .orElseGet(() -> {
+                    Category c = new Category();
+                    c.setName("Đồ Ăn Kèm");
+                    c.setSlug("do-an-kem");
+                    c.setIsActive(true);
+                    return categoryRepository.save(c);
+                });
+
+        Product mainDish = new Product();
+        mainDish.setName("Bánh Canh Test Chính");
+        mainDish.setPrice(55000.0);
+        mainDish.setCategoryId(mainCat.getId());
+        mainDish.setCategoryName(mainCat.getName());
+        mainDish.setIsAvailable(true);
+        mainDish = productRepository.save(mainDish);
+
+        Product sideDish = new Product();
+        sideDish.setName("Bánh Quẩy Test Kèm");
+        sideDish.setPrice(6000.0);
+        sideDish.setCategoryId(sideCat.getId());
+        sideDish.setCategoryName(sideCat.getName());
+        sideDish.setIsAvailable(true);
+        sideDish = productRepository.save(sideDish);
+
+        // 1. Standalone side add-on order by customer -> 400 Rejected
+        Map<String, Object> standaloneSideOrder = Map.of(
+                "customerName", "Cust 1",
+                "phone", "0909123456",
+                "address", "01 Võ Văn Ngân",
+                "orderType", "delivery",
+                "paymentMethod", "cod",
+                "items", List.of(Map.of("productId", sideDish.getId(), "quantity", 2))
+        );
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customer1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(standaloneSideOrder)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("Đồ ăn kèm không bán lẻ")));
+
+        // 2. Main dish + attached side add-on (optionsText = "Đồ ăn kèm") -> 200 OK with DB authoritative prices
+        Map<String, Object> mainWithAttachedSide = Map.of(
+                "customerName", "Cust 1",
+                "phone", "0909123456",
+                "address", "01 Võ Văn Ngân",
+                "orderType", "pickup",
+                "paymentMethod", "cod",
+                "items", List.of(
+                        Map.of("productId", mainDish.getId(), "quantity", 1, "price", 1.0),
+                        Map.of("productId", sideDish.getId(), "quantity", 1, "price", 1.0, "optionsText", "Đồ ăn kèm")
+                )
+        );
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + customer1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(mainWithAttachedSide)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotal").value(61000.0))
+                .andExpect(jsonPath("$.totalAmount").value(61000.0));
     }
 }

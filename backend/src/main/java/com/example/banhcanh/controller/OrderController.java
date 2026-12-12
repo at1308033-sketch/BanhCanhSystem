@@ -42,6 +42,9 @@ public class OrderController {
     private ProductRepository productRepository;
 
     @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
     private PromotionRepository promotionRepository;
 
     @Autowired
@@ -225,11 +228,16 @@ public class OrderController {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        boolean isAdminCaller = principal != null && principal.isAdmin();
+        boolean hasMainOrRetailDish = false;
+        boolean hasStandaloneSideAddon = false;
         double computedItemsSubtotal = 0.0;
         for (OrderItem item : order.getItems()) {
             if (item.getQuantity() == null || item.getQuantity() <= 0) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Số lượng món ăn phải lớn hơn 0"));
             }
+            boolean isAttachedOptionLine = item.getOptionsText() != null && !item.getOptionsText().isBlank();
+            boolean itemIsSideAddon = false;
             if (item.getProductId() != null) {
                 Product product = productRepository.findById(item.getProductId()).orElse(null);
                 if (product != null) {
@@ -237,12 +245,20 @@ public class OrderController {
                         return ResponseEntity.badRequest().body(Map.of(
                                 "error", "Món '" + product.getName() + "' hiện đã hết hàng"));
                     }
+                    itemIsSideAddon = isSideAddonProduct(product);
                     if (item.getProductName() == null || item.getProductName().isBlank()) {
                         item.setProductName(product.getName());
                     }
                     // BR-001: Authoritative server-side unit price from Product table
                     item.setPrice(product.getPrice());
                 }
+            }
+            if (itemIsSideAddon) {
+                if (!isAttachedOptionLine) {
+                    hasStandaloneSideAddon = true;
+                }
+            } else if (!isAttachedOptionLine) {
+                hasMainOrRetailDish = true;
             }
             if (item.getProductName() == null || item.getProductName().isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Tên món ăn không được để trống"));
@@ -253,6 +269,11 @@ public class OrderController {
             double itemSub = item.getPrice() * item.getQuantity();
             item.setSubtotal(itemSub);
             computedItemsSubtotal += itemSub;
+        }
+
+        if (!isAdminCaller && (hasStandaloneSideAddon || !hasMainOrRetailDish)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Đồ ăn kèm không bán lẻ — vui lòng chọn kèm trong phần tùy chọn của món chính!"));
         }
 
         // If authenticated, always bind to JWT userId; if guest, force null so userId cannot be forged.
@@ -576,6 +597,38 @@ public class OrderController {
 
             return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    private boolean isSideAddonCategoryNameOrSlug(String name, String slug) {
+        if (slug != null) {
+            String s = slug.trim().toLowerCase();
+            if ("do-an-kem".equals(s) || "topping".equals(s) || "toppings".equals(s)
+                    || "an-kem".equals(s) || "side-dish".equals(s)) {
+                return true;
+            }
+        }
+        if (name != null) {
+            String n = name.trim().toLowerCase();
+            if (n.equals("đồ ăn kèm") || n.equals("do an kem")
+                    || n.equals("món ăn kèm") || n.equals("mon an kem")
+                    || n.equals("topping") || n.equals("topping thêm")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isSideAddonProduct(Product product) {
+        if (product == null) return false;
+        if (isSideAddonCategoryNameOrSlug(product.getCategoryName(), null)) {
+            return true;
+        }
+        if (product.getCategoryId() != null) {
+            return categoryRepository.findById(product.getCategoryId())
+                    .map(c -> isSideAddonCategoryNameOrSlug(c.getName(), c.getSlug()))
+                    .orElse(false);
+        }
+        return false;
     }
 
     private boolean isAssignedDriver(Order order, AuthenticatedUser principal) {

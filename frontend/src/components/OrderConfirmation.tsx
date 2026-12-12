@@ -513,12 +513,17 @@ export function OrderConfirmation({
                           {item.selectedOptions.map(o => o.name).join(', ')}
                         </p>
                       )}
+                      {item.toppings && item.toppings.length > 0 && (
+                        <p className="text-[11px] text-[#9A5B13] dark:text-amber-400 truncate">
+                          Ăn kèm: {item.toppings.map(t => t.name).join(', ')}
+                        </p>
+                      )}
                       {item.notes && (
                         <p className="text-[11px] text-[#6B5E54] dark:text-[#B2A496] italic truncate">Ghi chú: {item.notes}</p>
                       )}
                     </div>
                     <span className="font-bold text-[#2D241E] dark:text-[#FAF8F5] shrink-0">
-                      {((item.product.price + (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) * item.quantity).toLocaleString('vi-VN')}đ
+                      {((item.product.price + (item.toppings || []).reduce((s, t) => s + t.price, 0) + (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) * item.quantity).toLocaleString('vi-VN')}đ
                     </span>
                   </div>
                 ))}

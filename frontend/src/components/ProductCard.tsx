@@ -4,6 +4,7 @@ import { Product, ProductReview, ProductOption } from '../types';
 import { Plus, Star, MessageSquare, Check, Clock, X, AlertCircle } from 'lucide-react';
 import { ImageService } from '../services/api';
 import { SPRING_MODAL } from './MotionPrimitives';
+import { isSideAddonProduct } from '../utils/catalog';
 
 interface ProductCardProps {
   key?: string;
@@ -17,6 +18,7 @@ interface ProductCardProps {
   ) => void;
   reviews?: ProductReview[];
   productOptions?: ProductOption[];
+  sideAddonProducts?: Product[];
 }
 
 const QUICK_NOTE_CHIPS = ['Để nước dùng riêng', 'Không hành', 'Ít cay', 'Thêm ớt xanh'];
@@ -30,11 +32,18 @@ const OPTION_GROUP_LABELS: Record<string, string> = {
   coffee_type: 'Loại Cà Phê',
 };
 
-export function ProductCard({ product, onAddToCart, reviews = [], productOptions = [] }: ProductCardProps) {
+export function ProductCard({
+  product,
+  onAddToCart,
+  reviews = [],
+  productOptions = [],
+  sideAddonProducts = [],
+}: ProductCardProps) {
   const [showOptions, setShowOptions] = useState(false);
   const [showReviewsPanel, setShowReviewsPanel] = useState(false);
   const [notes, setNotes] = useState('');
   const [validationError, setValidationError] = useState('');
+  const [selectedSideIds, setSelectedSideIds] = useState<string[]>([]);
 
   const productReviews = reviews.filter(r => r.productName === product.name);
   const avgRating = productReviews.length > 0
@@ -103,6 +112,18 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
     setSelectedOptions(prev => ({ ...prev, [groupId]: [NONE_OPTION_ID] }));
   };
 
+  const isSideAddon = isSideAddonProduct(product);
+  const isMain = product.categoryName === 'Bánh Canh Cá Lóc' || product.categoryId === 1;
+  const canAttachSideAddons = isMain || product.categoryName === 'Combo';
+  const availableSideAddons = useMemo(
+    () => (canAttachSideAddons ? sideAddonProducts.filter(s => s.isAvailable && s.id !== product.id) : []),
+    [canAttachSideAddons, sideAddonProducts, product.id]
+  );
+
+  const toggleSideAddon = (sideId: string) => {
+    setSelectedSideIds(prev => (prev.includes(sideId) ? prev.filter(id => id !== sideId) : [...prev, sideId]));
+  };
+
   const getSelectedPrice = () => {
     let extra = 0;
     Object.values(selectedOptions).forEach(ids => {
@@ -110,6 +131,10 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
         const opt = thisOptions.find(o => o.id === id);
         if (opt) extra += opt.price;
       });
+    });
+    selectedSideIds.forEach(sideId => {
+      const side = availableSideAddons.find(s => s.id === sideId);
+      if (side) extra += side.price;
     });
     return extra;
   };
@@ -125,9 +150,8 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
     return details;
   };
 
-  const isMain = product.categoryName === 'Bánh Canh Cá Lóc' || product.categoryId === 1;
   const isOutOfStock = !product.isAvailable;
-  const hasOptions = thisOptions.length > 0;
+  const hasOptions = thisOptions.length > 0 || availableSideAddons.length > 0;
 
   const [signedImageUrl, setSignedImageUrl] = useState<string | null>(null);
 
@@ -147,7 +171,7 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
   }, [product.imageUrl]);
 
   const handleQuickAdd = () => {
-    if (!product.isAvailable) return;
+    if (!product.isAvailable || isSideAddon) return;
     if (isMain || hasOptions) {
       setValidationError('');
       setShowOptions(true);
@@ -171,7 +195,7 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
   };
 
   const handleConfirmAdd = () => {
-    if (!product.isAvailable) return;
+    if (!product.isAvailable || isSideAddon) return;
 
     const missingRequired: string[] = [];
     groupedOptions.forEach(([group, opts]) => {
@@ -191,9 +215,11 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
 
     const details = getSelectedDetails();
     const selectedNoodle = details.find(d => d.optionGroup === 'noodle')?.name || '';
-    onAddToCart(product, selectedNoodle, notes.trim(), [], details);
+    const chosenSides = availableSideAddons.filter(s => selectedSideIds.includes(s.id));
+    onAddToCart(product, selectedNoodle, notes.trim(), chosenSides, details);
     setShowOptions(false);
     setSelectedOptions({});
+    setSelectedSideIds([]);
     setNotes('');
     setValidationError('');
   };
@@ -299,6 +325,10 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
               <span className="bg-[#6B5E54] text-white text-xs font-bold px-3 py-2 rounded-lg">
                 Hết hàng
               </span>
+            ) : isSideAddon ? (
+              <span className="bg-[#EFE3CE] dark:bg-[#2A1810] text-[#7A3F0E] dark:text-[#E3B463] text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-[#D4BC96] dark:border-[#4A2E1E]">
+                Chỉ gọi kèm món chính
+              </span>
             ) : (
               <button
                 type="button"
@@ -359,6 +389,7 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
                 onClick={() => {
                   setShowOptions(false);
                   setSelectedOptions({});
+                  setSelectedSideIds([]);
                   setValidationError('');
                 }}
                 className="p-2 rounded-lg text-[#DFCBB2] hover:text-[#FAF3E6] hover:bg-white/10 transition-colors cursor-pointer"
@@ -457,6 +488,51 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
                 );
               })}
 
+              {/* Đồ Ăn Kèm (chỉ gọi kèm món chính, không bán lẻ) */}
+              {availableSideAddons.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-[#2D241E] dark:text-[#FAF8F5] uppercase tracking-wide">
+                      Đồ Ăn Kèm (Gọi kèm món này)
+                    </span>
+                    <span className="text-[11px] text-[#6B5E54] dark:text-[#B2A496]">Chọn nhiều</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {availableSideAddons.map(side => {
+                      const isSelected = selectedSideIds.includes(side.id);
+                      return (
+                        <button
+                          key={side.id}
+                          type="button"
+                          onClick={() => toggleSideAddon(side.id)}
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border text-left transition-colors text-xs cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-50 dark:bg-amber-950/30 text-[#B45309] dark:text-amber-300 border-[#D97706]'
+                              : 'bg-[#FAF8F5] dark:bg-[#231917] text-[#3E2F26] dark:text-[#EAE3D2] border-[#E5E1D8] dark:border-[#2D2321] hover:border-[#D97706]/50'
+                          }`}
+                        >
+                          <div className="truncate flex-1 min-w-0">
+                            <p className="font-semibold truncate">{side.name}</p>
+                            <p className="text-[11px] text-[#6B5E54] dark:text-[#B2A496] mt-0.5">
+                              +{formatPrice(side.price)}
+                            </p>
+                          </div>
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'bg-[#D97706] border-[#D97706] text-white'
+                                : 'border-[#CFC7BA] dark:border-[#4A3B36]'
+                            }`}
+                          >
+                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Quick notes + custom notes */}
               <div>
                 <label
@@ -503,6 +579,7 @@ export function ProductCard({ product, onAddToCart, reviews = [], productOptions
                 onClick={() => {
                   setShowOptions(false);
                   setSelectedOptions({});
+                  setSelectedSideIds([]);
                   setValidationError('');
                 }}
                 className="px-4 py-3 rounded-lg border border-[#D4BC96] dark:border-[#3A2419] bg-white dark:bg-[#1E120C] text-xs font-bold text-[#3B2518] dark:text-[#EADBC7] hover:bg-[#EFE3CE] dark:hover:bg-[#2A1810] cursor-pointer"

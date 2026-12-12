@@ -22,6 +22,7 @@ import { PageTransition, WoodReveal } from './components/MotionPrimitives';
 import { Toaster, Toast } from './components/Toaster';
 import { buildAppUrl, getCartStorageKey, parseAppRoute } from './utils/router';
 import { formatOrderCode, formatUserCode, generateOfflineOrderCode } from './utils/codes';
+import { isSideAddonCategory, isSideAddonProduct } from './utils/catalog';
 
 function loadStoredUser(): User | null {
   try {
@@ -35,7 +36,10 @@ function loadStoredUser(): User | null {
 function loadCartForUser(targetUser: Pick<User, 'id'> | null): CartItem[] {
   try {
     const raw = localStorage.getItem(getCartStorageKey(targetUser));
-    if (raw) return JSON.parse(raw) as CartItem[];
+    if (raw) {
+      const parsed = JSON.parse(raw) as CartItem[];
+      return Array.isArray(parsed) ? parsed.filter((it) => !isSideAddonProduct(it?.product)) : [];
+    }
     return [];
   } catch {
     return [];
@@ -217,10 +221,20 @@ export default function App() {
     { id: 'all', label: 'Tất cả' },
     { id: 'bestsellers', label: 'Bán chạy' },
     ...categories
-      .filter(c => c.isActive !== false)
+      .filter(c => c.isActive !== false && !isSideAddonCategory(c))
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map(c => ({ id: String(c.id), label: c.name }))
   ], [categories]);
+
+  const sideAddonProducts = useMemo(
+    () => products.filter(p => p.isAvailable && isSideAddonProduct(p, categories)),
+    [products, categories]
+  );
+
+  const retailProducts = useMemo(
+    () => products.filter(p => p.isAvailable && !isSideAddonProduct(p, categories)),
+    [products, categories]
+  );
 
   // Reviews State
   const [reviews, setReviews] = useState<ProductReview[]>([]);
@@ -659,6 +673,10 @@ export default function App() {
       showToast('Sản phẩm này hiện đã hết hàng!', 'warning', 'Hết hàng');
       return;
     }
+    if (isSideAddonProduct(product, categories)) {
+      showToast('Đồ ăn kèm không bán lẻ — vui lòng chọn kèm trong phần tùy chọn của món chính!', 'warning', 'Chỉ gọi kèm món chính');
+      return;
+    }
     const trimmedNotes = notes?.trim() || undefined;
     const itemToppings = toppings || [];
     const itemOptions = selectedOptions || [];
@@ -716,6 +734,10 @@ export default function App() {
   // Open order confirmation page
   const handleOpenConfirmation = () => {
     if (cartItems.length === 0) return;
+    if (cartItems.some(it => isSideAddonProduct(it.product, categories))) {
+      showToast('Đồ ăn kèm không bán lẻ — vui lòng xóa món kèm lẻ và chọn kèm trong món chính.', 'warning', 'Giỏ hàng không hợp lệ');
+      return;
+    }
     if (!user) {
       setCartOpen(false);
       setAuthOpen(true);
@@ -794,10 +816,12 @@ export default function App() {
       if (it.toppings && it.toppings.length > 0) {
         it.toppings.forEach(topping => {
           list.push({
+            productId: /^\d+$/.test(String(topping.id)) ? Number(topping.id) : undefined,
             productName: `${topping.name} (Ăn kèm ${it.product.name})`,
             quantity: it.quantity,
             price: topping.price,
             subtotal: topping.price * it.quantity,
+            optionsText: 'Đồ ăn kèm',
             noodleType: undefined,
             notes: undefined
           });
@@ -1197,6 +1221,7 @@ export default function App() {
     const query = menuSearch.trim().toLowerCase();
     const list = products.filter(p => {
       if (!p.isAvailable) return false;
+      if (isSideAddonProduct(p, categories)) return false;
       if (query) {
         const hay = `${p.name} ${p.description || ''} ${p.categoryName || ''}`.toLowerCase();
         if (!hay.includes(query)) return false;
@@ -1504,7 +1529,7 @@ export default function App() {
                     }}
                     className="text-xs font-bold text-[#A82A1D] dark:text-[#E3B463] hover:underline cursor-pointer"
                   >
-                    {isLoadingBackend && products.length === 0 ? 'Đang tải thực đơn...' : `Xem tất cả ${products.length} Món →`}
+                    {isLoadingBackend && products.length === 0 ? 'Đang tải thực đơn...' : `Xem tất cả ${retailProducts.length} Món →`}
                   </button>
                 </div>
 
@@ -1527,13 +1552,14 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-6">
-                    {products.filter(p => p.isBestSeller && p.isAvailable).map((product) => (
+                    {retailProducts.filter(p => p.isBestSeller).map((product) => (
                       <ProductCard 
                         key={product.id}
                         product={product}
                         onAddToCart={handleAddToCart}
                         reviews={reviews}
                         productOptions={productOptions}
+                        sideAddonProducts={sideAddonProducts}
                       />
                     ))}
                   </div>
@@ -1683,6 +1709,7 @@ export default function App() {
                     onAddToCart={handleAddToCart}
                     reviews={reviews}
                     productOptions={productOptions}
+                    sideAddonProducts={sideAddonProducts}
                   />
                 ))}
               </div>

@@ -65,7 +65,11 @@ export function CartDrawer({
 
   const totalAmount = cartItems.reduce(
     (sum, item) =>
-      sum + (item.product.price + (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) * item.quantity,
+      sum +
+      (item.product.price +
+        (item.toppings || []).reduce((s, t) => s + t.price, 0) +
+        (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) *
+        item.quantity,
     0
   );
 
@@ -197,15 +201,24 @@ export function CartDrawer({
                       <h3 className="font-bold text-sm text-[#2D241E] dark:text-[#FAF8F5] pr-7 leading-snug">
                         {item.product.name}
                       </h3>
-                      {item.selectedOptions && item.selectedOptions.length > 0 && (
+                      {((item.selectedOptions && item.selectedOptions.length > 0) ||
+                        (item.toppings && item.toppings.length > 0)) && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
-                          {item.selectedOptions.map((opt, oIdx) => (
+                          {(item.selectedOptions || []).map((opt, oIdx) => (
                             <span
-                              key={oIdx}
+                              key={`opt-${oIdx}`}
                               className="inline-block text-[10px] bg-[#F3EFE6] dark:bg-[#251A18] text-[#3E2F26] dark:text-[#EAE3D2] font-semibold px-2 py-0.5 rounded-md border border-[#E5E1D8] dark:border-[#332522]"
                             >
                               {opt.name}
                               {opt.price > 0 ? ` (+${opt.price.toLocaleString('vi-VN')}đ)` : ''}
+                            </span>
+                          ))}
+                          {(item.toppings || []).map((t, tIdx) => (
+                            <span
+                              key={`side-${tIdx}`}
+                              className="inline-block text-[10px] bg-amber-50 dark:bg-amber-950/30 text-[#9A5B13] dark:text-amber-300 font-semibold px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900/50"
+                            >
+                              + {t.name} (+{t.price.toLocaleString('vi-VN')}đ)
                             </span>
                           ))}
                         </div>
@@ -218,7 +231,9 @@ export function CartDrawer({
                       <div className="flex justify-between items-center mt-3">
                         <span className="text-sm font-extrabold text-[#B45309] dark:text-amber-400">
                           {(
-                            (item.product.price + (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) *
+                            (item.product.price +
+                              (item.toppings || []).reduce((s, t) => s + t.price, 0) +
+                              (item.selectedOptions || []).reduce((s, o) => s + o.price, 0)) *
                             item.quantity
                           ).toLocaleString('vi-VN')}{' '}
                           đ
