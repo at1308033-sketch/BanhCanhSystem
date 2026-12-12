@@ -81,4 +81,22 @@ describe('Navbar', () => {
       fireEvent.click(menuButton);
     }
   });
+
+  it('reliably triggers onLogout from profile dropdown even after trigger blur and via quick logout button', () => {
+    const onLogout = vi.fn();
+    render(<Navbar {...defaultProps} user={mockUser} onLogout={onLogout} />);
+
+    // Open profile dropdown and simulate blur (previously caused 200ms unmount race)
+    const trigger = screen.getByRole('button', { name: /testuser/i });
+    fireEvent.click(trigger);
+    fireEvent.blur(trigger);
+
+    const logoutMenuItem = screen.getByRole('menuitem', { name: /Đăng Xuất/i });
+    fireEvent.click(logoutMenuItem);
+    expect(onLogout).toHaveBeenCalledTimes(1);
+
+    // Quick direct logout button on navbar
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất nhanh' }));
+    expect(onLogout).toHaveBeenCalledTimes(2);
+  });
 });

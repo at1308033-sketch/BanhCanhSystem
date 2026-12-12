@@ -133,4 +133,12 @@ describe('ProfileSection', () => {
     const avatar = Array.from(imgs).find(img => img.getAttribute('src') === 'http://example.com/avatar.jpg');
     expect(avatar).toBeInTheDocument();
   });
+
+  it('renders direct logout button and invokes onLogout when clicked', () => {
+    const onLogout = vi.fn();
+    render(<ProfileSection user={baseUser} isBackendConnected={false} onUpdateUser={onUpdateUser} onLogout={onLogout} />);
+    const logoutBtn = screen.getByRole('button', { name: /Đăng xuất/i });
+    fireEvent.click(logoutBtn);
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
 });

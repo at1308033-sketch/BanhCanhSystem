@@ -580,6 +580,7 @@ export default function App() {
     localStorage.removeItem('banhcanh_cart');
     localStorage.removeItem('banhcanh_activeTab');
     clearAuthToken();
+    pendingUrlGuardRef.current = { tab: 'home', showConfirmation: false };
     setDrivers([]);
     setOrders([]);
     setMyOrderIds([]);
@@ -590,7 +591,11 @@ export default function App() {
     setShowConfirmation(false);
     setPaymentOpen(false);
     setCartOpen(false);
+    setAuthOpen(false);
     setActiveTab('home');
+    if (window.location.pathname !== '/' || window.location.search !== '') {
+      window.history.replaceState(null, '', '/');
+    }
   };
 
   // Tự động đăng xuất tức thì nếu máy chủ trả 401 (tài khoản bị xoá, khoá, đổi quyền hoặc thu hồi mật khẩu).
@@ -1355,7 +1360,7 @@ export default function App() {
         {/* CONTAINER FOR STANDALONE OWNER PORTAL */}
         <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-6">
           {activeTab === 'profile' ? (
-            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} orderCount={orders.length} />
+            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} onLogout={handleLogout} orderCount={orders.length} />
           ) : (
             <AdminDashboard 
               orders={orders}
@@ -1751,7 +1756,7 @@ export default function App() {
         {/* VIEW 5: PROFILE / TÀI KHOẢN */}
         {activeTab === 'profile' && user && (
           <PageTransition pageKey="profile" className="w-full">
-            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} orderCount={myOrders.length} />
+            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} onLogout={handleLogout} orderCount={myOrders.length} />
           </PageTransition>
         )}
 

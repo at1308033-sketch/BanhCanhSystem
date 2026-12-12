@@ -64,7 +64,7 @@ export function Toaster({ toasts, onClose }: ToasterProps) {
     <div
       aria-live="polite"
       aria-label="Thông báo hệ thống"
-      className="fixed top-20 right-4 sm:right-6 z-[200] flex flex-col gap-2.5 max-w-[360px] w-[calc(100vw-2rem)] pointer-events-none select-none"
+      className="fixed top-20 left-1/2 -translate-x-1/2 z-[200] flex flex-col gap-2.5 max-w-[380px] w-[calc(100vw-2rem)] pointer-events-none select-none"
     >
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => {

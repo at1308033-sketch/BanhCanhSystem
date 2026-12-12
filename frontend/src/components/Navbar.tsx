@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Logo } from './Logo';
 import { ShoppingCart, LogIn, User, LogOut, Menu, X, Shield, Package, Sun, Moon } from 'lucide-react';
 import { User as UserType } from '../types';
@@ -28,6 +28,31 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const handleOutsidePointer = (e: MouseEvent | TouchEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsidePointer);
+    document.addEventListener('touchstart', handleOutsidePointer);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsidePointer);
+      document.removeEventListener('touchstart', handleOutsidePointer);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileOpen]);
 
   const navLinks = [
     { id: 'home', label: 'Trang Chủ' },
@@ -122,11 +147,12 @@ export function Navbar({
 
             {/* Auth / Profile menu */}
             {user ? (
-              <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-[#E3B463]/25 relative">
+              <div ref={profileMenuRef} className="hidden sm:flex items-center gap-2 pl-2 border-l border-[#E3B463]/25 relative">
                 <button
                   type="button"
-                  onClick={() => setProfileOpen(!profileOpen)}
-                  onBlur={() => setTimeout(() => setProfileOpen(false), 200)}
+                  onClick={() => setProfileOpen((prev) => !prev)}
+                  aria-expanded={profileOpen}
+                  aria-haspopup="menu"
                   className="flex items-center gap-2 bg-[#1A0D07]/70 px-2.5 py-1.5 rounded-lg border border-[#E3B463]/35 text-xs font-bold text-[#FAF3E6] hover:border-[#E3B463] transition-colors cursor-pointer"
                 >
                   <div className="w-6 h-6 rounded-md bg-[#A82A1D] flex items-center justify-center text-[11px] text-[#FAF3E6] font-bold shrink-0">
@@ -138,14 +164,28 @@ export function Navbar({
                   </svg>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onLogout();
+                  }}
+                  title="Đăng xuất"
+                  aria-label="Đăng xuất nhanh"
+                  className="p-2 rounded-lg bg-[#A82A1D]/85 hover:bg-[#A82A1D] text-[#FAF3E6] border border-[#E3B463]/35 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+
                 {profileOpen && (
-                  <div className="absolute top-full right-0 mt-2 w-52 bg-[#FDF8EF] dark:bg-[#1E120C] border border-[#C9A472]/60 dark:border-[#3A2419] rounded-xl shadow-xl z-50 py-1 overflow-hidden">
+                  <div role="menu" className="absolute top-full right-0 mt-2 w-52 bg-[#FDF8EF] dark:bg-[#1E120C] border border-[#C9A472]/60 dark:border-[#3A2419] rounded-xl shadow-xl z-50 py-1 overflow-hidden">
                     <div className="px-3.5 py-2.5 border-b border-[#E5D7BE] dark:border-[#3A2419]">
                       <p className="text-xs font-bold text-[#2B170E] dark:text-[#FAF3E6] truncate">{user.fullName || user.username}</p>
                       <p className="text-[11px] text-[#6B5440] dark:text-[#BFA88F] truncate">{user.email}</p>
                     </div>
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() => { setActiveTab('profile'); setProfileOpen(false); }}
                       className="w-full text-left px-3.5 py-2 text-xs font-semibold text-[#2B170E] dark:text-[#FAF3E6] hover:bg-[#EFE3CE] dark:hover:bg-[#2A1810] flex items-center gap-2 cursor-pointer"
                     >
@@ -153,6 +193,7 @@ export function Navbar({
                     </button>
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() => { setActiveTab('tracking'); setProfileOpen(false); }}
                       className="w-full text-left px-3.5 py-2 text-xs font-semibold text-[#2B170E] dark:text-[#FAF3E6] hover:bg-[#EFE3CE] dark:hover:bg-[#2A1810] flex items-center gap-2 cursor-pointer"
                     >
@@ -161,6 +202,7 @@ export function Navbar({
                     {(user.role === 'admin' || user.role === 'super_admin') && (
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={() => { setActiveTab('admin'); setProfileOpen(false); }}
                         className="w-full text-left px-3.5 py-2 text-xs font-semibold text-[#2B170E] dark:text-[#FAF3E6] hover:bg-[#EFE3CE] dark:hover:bg-[#2A1810] flex items-center gap-2 cursor-pointer"
                       >
@@ -170,7 +212,11 @@ export function Navbar({
                     <div className="border-t border-[#E5D7BE] dark:border-[#3A2419] mt-1 pt-1">
                       <button
                         type="button"
-                        onClick={onLogout}
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          onLogout();
+                        }}
                         className="w-full text-left px-3.5 py-2 text-xs font-semibold text-[#A82A1D] hover:bg-[#A82A1D]/10 flex items-center gap-2 cursor-pointer"
                       >
                         <LogOut className="w-3.5 h-3.5" /> Đăng Xuất

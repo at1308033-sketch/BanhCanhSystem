@@ -3,16 +3,17 @@ import { User } from '../types';
 import { ApiService } from '../services/api';
 import { getUserTier, MEMBERSHIP_TIERS, formatVND, getVouchersForTier, claimVoucher } from '../services/membership';
 import { formatUserCode } from '../utils/codes';
-import { User as UserIcon, Phone, Mail, MapPin, Lock, Save, X, Camera, Calendar, ShoppingBag, Award, Gift, Star, TrendingUp, Ticket, Copy, Check } from 'lucide-react';
+import { User as UserIcon, Phone, Mail, MapPin, Lock, Save, X, Camera, Calendar, ShoppingBag, Award, Gift, Star, TrendingUp, Ticket, Copy, Check, LogOut } from 'lucide-react';
 
 interface ProfileSectionProps {
   user: User;
   isBackendConnected: boolean;
   onUpdateUser?: (user: Partial<User>) => void;
+  onLogout?: () => void;
   orderCount?: number;
 }
 
-export function ProfileSection({ user, isBackendConnected, onUpdateUser, orderCount = 0 }: ProfileSectionProps) {
+export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogout, orderCount = 0 }: ProfileSectionProps) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ fullName: user.fullName || '', phone: user.phone || '', address: user.address || '', email: user.email || '', avatarUrl: user.avatarUrl || '' });
   const [pwForm, setPwForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
@@ -130,9 +131,16 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, orderCo
             </div>
             <div className="flex gap-2 shrink-0">
               {!editing ? (
-                <button onClick={() => setEditing(true)} className="bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] text-xs font-bold px-4 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer flex items-center gap-1.5 border border-[#E3B463]/35">
-                  <UserIcon className="w-3.5 h-3.5" /> Chỉnh Sửa
-                </button>
+                <>
+                  <button type="button" onClick={() => setEditing(true)} className="bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] text-xs font-bold px-4 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer flex items-center gap-1.5 border border-[#E3B463]/35">
+                    <UserIcon className="w-3.5 h-3.5" /> Chỉnh Sửa
+                  </button>
+                  {onLogout && (
+                    <button type="button" onClick={onLogout} className="px-4 py-2.5 rounded-lg border border-[#D4BC96] dark:border-[#4A2E1E] bg-white/85 dark:bg-[#160D09] text-xs font-bold text-[#A82A1D] dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer flex items-center gap-1.5">
+                      <LogOut className="w-3.5 h-3.5" /> Đăng xuất
+                    </button>
+                  )}
+                </>
               ) : (
                 <>
                   <button onClick={() => { setEditing(false); setForm({ fullName: user.fullName || '', phone: user.phone || '', address: user.address || '', email: user.email || '', avatarUrl: user.avatarUrl || '' }); }} className="px-4 py-2.5 rounded-lg border border-[#D4BC96] dark:border-[#4A2E1E] text-xs font-bold text-[#3B2518] dark:text-[#EADBC7] hover:bg-[#EFE3CE] dark:hover:bg-[#2A1810] transition-colors cursor-pointer flex items-center gap-1.5">
