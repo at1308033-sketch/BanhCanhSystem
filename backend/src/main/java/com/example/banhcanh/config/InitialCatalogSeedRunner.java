@@ -28,20 +28,7 @@ public class InitialCatalogSeedRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(InitialCatalogSeedRunner.class);
 
-    private static final Map<String, String> DEFAULT_PRODUCT_IMAGES = Map.ofEntries(
-            Map.entry("Bánh Canh Cá Lóc Đặc Biệt", "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Bánh Canh Cá Lóc Hấp Truyền Thống", "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Bánh Canh Cá Lóc Chiên Giòn", "https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Bánh Canh Đầu Lòng Cá Lóc", "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Bánh Canh Cá Lóc Chả Cua Huế", "https://images.unsplash.com/photo-1617093727343-374698b1b08d?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Chả Cua Huế Thêm", "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Bộ Lòng Cá Lóc Thêm", "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Bánh Quẩy Giòn (2 Cái)", "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Trứng Cút Luộc (5 Quả)", "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Nước Chè Xanh Huế", "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Nước Sâm Cỏ Ngọt", "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&q=80&w=800"),
-            Map.entry("Combo Đặc Biệt + Sâm + Quẩy", "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&q=80&w=800")
-    );
+    private static final Map<String, String> DEFAULT_PRODUCT_IMAGES = ProductImageUpgradeRunner.CURATED_MENU_IMAGES;
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
