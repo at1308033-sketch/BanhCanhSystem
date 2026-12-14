@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { X, ShieldAlert, CheckCircle2, UserCheck, Wifi, WifiOff, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { ApiService, setAuthToken } from '../services/api';
+import { demoUsername, getCsrfDemoMode } from '../services/csrf-demo';
 import { BowlSteamEmblem, CarvedCorner } from './CraftIcons';
 import { SPRING_MODAL } from './MotionPrimitives';
 
@@ -174,6 +175,10 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+    if (getCsrfDemoMode() && !isBackendConnected) {
+      setErrorMsg('Cần khởi động máy chủ trình diễn. Không dùng tài khoản ngoại tuyến cho demo CSRF.');
+      return;
+    }
 
     const trimmedUsername = username.trim();
     const trimmedPassword = password.trim();
@@ -564,6 +569,7 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
           {/* Form Đăng Nhập / Đăng Ký */}
           {!isForgotStep && !isResetStep && (
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {getCsrfDemoMode() && <p className="rounded-lg bg-[#F3E7D3] p-3 text-xs text-[#6B503B]">Tài khoản thử nghiệm: <strong>{demoUsername()} / demo-only</strong>.</p>}
               <div>
                 <label htmlFor="auth-username" className={labelClass}>Tên Đăng Nhập</label>
                 <input
@@ -689,7 +695,9 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
                 {isRegisterStep ? 'Đã là thành viên? Đăng nhập ngay' : 'Trở thành thành viên mới? Đăng ký ngay'}
               </button>
 
-              <div className="p-3 bg-[#F4EBDC] dark:bg-[#150C08] rounded-lg border border-[#DECBA9] dark:border-[#3A2419] text-[11px] text-[#5C4332] dark:text-[#C8B49D] text-left">
+              {getCsrfDemoMode() ? (
+                <button type="button" onClick={() => fillQuickAccount(demoUsername(), 'demo-only')} className="p-3 rounded-lg border border-[#DECBA9] text-xs text-[#6B503B] dark:text-[#C8B49D] cursor-pointer">Điền tài khoản thử nghiệm</button>
+              ) : <div className="p-3 bg-[#F4EBDC] dark:bg-[#150C08] rounded-lg border border-[#DECBA9] dark:border-[#3A2419] text-[11px] text-[#5C4332] dark:text-[#C8B49D] text-left">
                 <p className="font-bold text-[#2B170E] dark:text-[#FAF3E6] mb-1.5">Mẹo trải nghiệm nhanh (nhấn để điền):</p>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -714,7 +722,7 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
                     Tài xế: <strong className="text-[#A82A1D] dark:text-[#E3B463]">driver1</strong> / driver123
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           )}
         </div>

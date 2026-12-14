@@ -29,6 +29,16 @@ describe('api service', () => {
   });
 
   describe('getApiBaseUrl', () => {
+    it('omits ambient cookies for anonymous and Bearer API requests', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+      global.fetch = fetchMock as unknown as typeof fetch;
+      await ApiService.getProducts();
+      expect(fetchMock.mock.calls[0][1].credentials).toBe('omit');
+      setAuthToken('explicit-token');
+      await ApiService.getProducts();
+      expect(fetchMock.mock.calls[1][1].credentials).toBe('omit');
+      expect(new Headers(fetchMock.mock.calls[1][1].headers).get('Authorization')).toBe('Bearer explicit-token');
+    });
     it('falls back to localhost:8080/api when no runtime config is set', () => {
       expect(getApiBaseUrl()).toBe('http://localhost:8080/api');
     });

@@ -1,0 +1,1 @@
+{"table":"users","query":"SELECT id, username, address, updated_at FROM users WHERE id = ?","row":{"id":5,"username":"csrf_demo","address":"99 Duong Tan Cong","updated_at":"2026-12-14T04:38:29.360+00:00"},"storage":"H2 file on local disk"}

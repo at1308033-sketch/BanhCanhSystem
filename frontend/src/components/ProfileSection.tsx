@@ -3,6 +3,7 @@ import { User } from '../types';
 import { ApiService } from '../services/api';
 import { getUserTier, MEMBERSHIP_TIERS, formatVND, getVouchersForTier, claimVoucher } from '../services/membership';
 import { formatUserCode } from '../utils/codes';
+import { demoPost, getCsrfDemoMode } from '../services/csrf-demo';
 import { User as UserIcon, Phone, Mail, MapPin, Lock, Save, X, Camera, Calendar, ShoppingBag, Award, Gift, Star, TrendingUp, Ticket, Copy, Check, LogOut } from 'lucide-react';
 
 interface ProfileSectionProps {
@@ -11,9 +12,10 @@ interface ProfileSectionProps {
   onUpdateUser?: (user: Partial<User>) => void;
   onLogout?: () => void;
   orderCount?: number;
+  onRefresh?: () => Promise<void>;
 }
 
-export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogout, orderCount = 0 }: ProfileSectionProps) {
+export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogout, orderCount = 0, onRefresh }: ProfileSectionProps) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ fullName: user.fullName || '', phone: user.phone || '', address: user.address || '', email: user.email || '', avatarUrl: user.avatarUrl || '' });
   const [pwForm, setPwForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
@@ -25,6 +27,24 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogou
   const [saving, setSaving] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const displayUserCode = formatUserCode(user.id, user.userCode);
+
+  React.useEffect(() => {
+    if (!editing) setForm({ fullName: user.fullName || '', phone: user.phone || '', address: user.address || '', email: user.email || '', avatarUrl: user.avatarUrl || '' });
+  }, [editing, user.fullName, user.phone, user.address, user.email, user.avatarUrl]);
+
+  const refresh = async (reset = false) => {
+    setSaving(true); setMsg(null);
+    try {
+      if (reset) {
+        const response = await demoPost('/api/reset');
+        if (!response.ok) throw new Error('Không thể khôi phục địa chỉ mẫu');
+      }
+      await onRefresh?.();
+      setMsg({ type: 'success', text: reset ? 'Đã khôi phục địa chỉ mẫu.' : 'Đã tải lại thông tin từ máy chủ.' });
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Không thể tải lại thông tin' });
+    } finally { setSaving(false); }
+  };
 
   const profileTier = getUserTier(user.total_spent || 0, user.total_orders || 0);
 
@@ -85,9 +105,9 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogou
         <div className="h-28 sm:h-36 surface-wood-dark border-b border-[#C88A2E]/45 relative">
           <div className="absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-black/25 pointer-events-none" />
         </div>
-        <div className="px-5 sm:px-8 pb-6">
-          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 -mt-12 sm:-mt-14 relative z-10">
-            <div className="relative group">
+        <div className="px-5 sm:px-8 pb-6 pt-5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center sm:items-end gap-4 relative z-10">
+            <div className="relative group -mt-16 sm:-mt-20">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-4 border-[#FDF8EF] dark:border-[#1E120C] bg-[#A82A1D] flex items-center justify-center text-3xl sm:text-4xl font-serif font-black text-[#FAF3E6] shadow-lg shrink-0 overflow-hidden">
                 {user.avatarUrl ? (
                   <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -102,7 +122,7 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogou
                 </label>
               )}
             </div>
-            <div className="text-center sm:text-left flex-1 min-w-0 mt-2 sm:mt-0">
+            <div className="text-center sm:text-left flex-1 min-w-0 sm:min-w-[180px] mt-2 sm:mt-0">
               {editing ? (
                 <input type="text" value={form.fullName} onChange={e => setForm(p => ({ ...p, fullName: e.target.value }))} placeholder="Họ và tên" className="text-lg sm:text-xl font-bold bg-transparent border-b-2 border-[#C88A2E] text-[#2B170E] dark:text-[#FAF3E6] focus:outline-none w-full sm:w-auto placeholder:text-[#9C8269]" />
               ) : (
@@ -129,7 +149,8 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogou
                 </>
               )}
             </div>
-            <div className="flex gap-2 shrink-0">
+            <div className="flex flex-wrap gap-2 shrink-0 sm:w-full xl:w-auto sm:justify-end">
+              {onRefresh && !editing && <button type="button" onClick={() => refresh()} disabled={saving} className="px-4 py-2.5 rounded-lg border border-[#D4BC96] text-xs font-bold text-[#6B503B] dark:text-[#CDBB9E] cursor-pointer disabled:opacity-50">Tải lại thông tin</button>}
               {!editing ? (
                 <>
                   <button type="button" onClick={() => setEditing(true)} className="bg-[#A82A1D] hover:bg-[#8E2217] text-[#FAF3E6] text-xs font-bold px-4 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer flex items-center gap-1.5 border border-[#E3B463]/35">
@@ -157,6 +178,15 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogou
       </div>
 
       {/* TOAST */}
+      {getCsrfDemoMode() && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4BC96] bg-[#FDF8EF] dark:bg-[#1E120C] p-4 text-xs text-[#6B503B] dark:text-[#CDBB9E]">
+          <span>Địa chỉ được lưu trong bảng users của database local.</span>
+          <div className="flex flex-wrap gap-4">
+            <a className="font-bold underline" href="/__csrf-demo/database-proof" target="_blank" rel="noopener">Xem bản ghi database ↗</a>
+            <button type="button" disabled={saving} onClick={() => refresh(true)} className="font-bold cursor-pointer disabled:opacity-50">Khôi phục địa chỉ mẫu</button>
+          </div>
+        </div>
+      )}
       {msg && (
         <div role="status" className={`flex items-center gap-3 p-4 rounded-xl text-xs font-bold shadow-sm border ${
           msg.type === 'success'
@@ -227,7 +257,7 @@ export function ProfileSection({ user, isBackendConnected, onUpdateUser, onLogou
                 <div>
                   <label className={labelClass}><MapPin className="w-3 h-3" /> Địa Chỉ Giao Hàng</label>
                   {editing ? (
-                    <textarea value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} placeholder="Số nhà, đường, phường/xã..." className={inputClass + " resize-none"} rows={2} />
+                    <textarea aria-label="Địa chỉ giao hàng" value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} placeholder="Số nhà, đường, phường/xã..." className={inputClass + " resize-none"} rows={2} />
                   ) : (
                     <div className="flex items-start gap-3 p-3.5 rounded-xl bg-white/80 dark:bg-[#160D09] border border-[#E2CFAF] dark:border-[#3D2518]">
                       <div className="w-9 h-9 rounded-lg bg-[#9A5B13]/12 flex items-center justify-center text-sm shrink-0 mt-0.5"><MapPin className="w-4 h-4 text-[#9A5B13] dark:text-[#E3B463]" /></div>
