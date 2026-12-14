@@ -66,6 +66,21 @@ describe('ProfileSection', () => {
     expect(screen.getByText(/123 Đường ABC/)).toBeInTheDocument();
   });
 
+  it('reads the server profile through the refresh action', async () => {
+    const onRefresh = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileSection user={baseUser} isBackendConnected onRefresh={onRefresh} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại thông tin' }));
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Đã tải lại thông tin từ máy chủ.')).toBeInTheDocument();
+  });
+
+  it('uses the newly loaded address when opening the edit form', () => {
+    const { rerender } = render(<ProfileSection user={baseUser} isBackendConnected={false} />);
+    rerender(<ProfileSection user={{ ...baseUser, address: 'Địa chỉ từ máy chủ sau tải lại' }} isBackendConnected={false} />);
+    fireEvent.click(screen.getByText('Chỉnh Sửa'));
+    expect(screen.getByRole('textbox', { name: 'Địa chỉ giao hàng' })).toHaveValue('Địa chỉ từ máy chủ sau tải lại');
+  });
+
   it('renders order count stat', () => {
     render(<ProfileSection user={baseUser} isBackendConnected={false} onUpdateUser={onUpdateUser} orderCount={10} />);
     const orderStat = screen.getAllByText('10');

@@ -103,6 +103,15 @@
 		</dependency>
 	</dependencies>
 
+	<!-- H2 already exists for tests; this opt-in build also packages it for a durable local database. -->
+	<profiles>
+		<profile>
+			<id>csrf-local</id>
+			<dependencies>
+				<dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
+			</dependencies>
+		</profile>
+	</profiles>
 	<build>
 		<plugins>
 			<!-- Plugin kích hoạt chạy lệnh spring-boot:run hoặc đóng gói jar -->

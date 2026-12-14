@@ -23,6 +23,7 @@ import { Toaster, Toast } from './components/Toaster';
 import { buildAppUrl, getCartStorageKey, parseAppRoute } from './utils/router';
 import { formatOrderCode, formatUserCode, generateOfflineOrderCode } from './utils/codes';
 import { isSideAddonCategory, isSideAddonProduct } from './utils/catalog';
+import { demoPost, getCsrfDemoMode } from './services/csrf-demo';
 
 function loadStoredUser(): User | null {
   try {
@@ -564,6 +565,7 @@ export default function App() {
       }
     } catch {
       // Best-effort profile refresh
+      if (getCsrfDemoMode()) throw new Error('Không tải được hồ sơ từ phiên máy chủ. Vui lòng đăng nhập lại.');
     }
   };
 
@@ -586,7 +588,16 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (getCsrfDemoMode()) {
+      try {
+        const response = await demoPost('/logout');
+        if (!response.ok) throw new Error('Đăng xuất chưa thành công');
+      } catch {
+        showToast('Không thể kết thúc phiên máy chủ. Vui lòng thử lại.', 'error');
+        return;
+      }
+    }
     setUser(null);
     localStorage.removeItem('banhcanh_user');
     localStorage.removeItem('banhcanh_orders');
@@ -630,7 +641,7 @@ export default function App() {
 
   // Kiểm tra phiên sống với /api/auth/me khi kết nối backend và định kỳ mỗi 30 giây
   useEffect(() => {
-    if (!isBackendConnected || !user || !getAuthToken()) return;
+    if (!isBackendConnected || !user || (!getAuthToken() && !getCsrfDemoMode())) return;
     let cancelled = false;
     const verifySession = async () => {
       try {
@@ -1385,7 +1396,7 @@ export default function App() {
         {/* CONTAINER FOR STANDALONE OWNER PORTAL */}
         <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-6">
           {activeTab === 'profile' ? (
-            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} onLogout={handleLogout} orderCount={orders.length} />
+            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} onLogout={handleLogout} orderCount={orders.length} onRefresh={refreshUserProfile} />
           ) : (
             <AdminDashboard 
               orders={orders}
@@ -1444,6 +1455,12 @@ export default function App() {
       />
 
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-6">
+        {getCsrfDemoMode() && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4BC96] bg-[#FDF8EF] px-5 py-3 text-sm text-[#6B503B]">
+            <span>Bản local · <strong>Sau bảo vệ CSRF</strong> · Database users.address</span>
+            <button type="button" className="font-bold text-[#A82A1D] cursor-pointer" onClick={() => user ? setActiveTab('profile') : setAuthOpen(true)}>Địa chỉ giao hàng →</button>
+          </div>
+        )}
         
         {/* ORDER CONFIRMATION FULL PAGE */}
         {showConfirmation ? (
@@ -1783,7 +1800,7 @@ export default function App() {
         {/* VIEW 5: PROFILE / TÀI KHOẢN */}
         {activeTab === 'profile' && user && (
           <PageTransition pageKey="profile" className="w-full">
-            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} onLogout={handleLogout} orderCount={myOrders.length} />
+            <ProfileSection user={user} isBackendConnected={isBackendConnected} onUpdateUser={handleUpdateUser} onLogout={handleLogout} orderCount={myOrders.length} onRefresh={refreshUserProfile} />
           </PageTransition>
         )}
 
