@@ -118,7 +118,20 @@ describe('api service', () => {
       const [, init] = fetchMock.mock.calls[0];
       const headers = new Headers(init.headers);
       expect(headers.get('Authorization')).toBe('Bearer jwt-token-123');
+      expect(init.credentials).toBe('omit');
       expect(getAuthToken()).toBeNull();
+    });
+
+    it('explicitly sets credentials=omit on anonymous Bearer-mode requests', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [],
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      await ApiService.getProducts();
+      expect(fetchMock.mock.calls[0][1].credentials).toBe('omit');
     });
 
     it('does not clear auth token on 401 from /auth/login', async () => {

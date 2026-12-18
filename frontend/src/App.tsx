@@ -23,6 +23,7 @@ import { Toaster, Toast } from './components/Toaster';
 import { buildAppUrl, getCartStorageKey, parseAppRoute } from './utils/router';
 import { formatOrderCode, formatUserCode, generateOfflineOrderCode } from './utils/codes';
 import { isSideAddonCategory, isSideAddonProduct } from './utils/catalog';
+import { getCsrfLabMode, labPost } from './services/csrf-lab';
 
 function loadStoredUser(): User | null {
   try {
@@ -586,7 +587,14 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (getCsrfLabMode()) {
+      try {
+        await labPost('/logout');
+      } catch {
+        // Best-effort session invalidation
+      }
+    }
     setUser(null);
     localStorage.removeItem('banhcanh_user');
     localStorage.removeItem('banhcanh_orders');
@@ -630,7 +638,7 @@ export default function App() {
 
   // Kiểm tra phiên sống với /api/auth/me khi kết nối backend và định kỳ mỗi 30 giây
   useEffect(() => {
-    if (!isBackendConnected || !user || !getAuthToken()) return;
+    if (!isBackendConnected || !user || (!getAuthToken() && !getCsrfLabMode())) return;
     let cancelled = false;
     const verifySession = async () => {
       try {
@@ -1444,6 +1452,52 @@ export default function App() {
       />
 
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-6">
+        {getCsrfLabMode() && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4BC96] bg-[#FDF8EF] dark:bg-[#1E120C] px-5 py-3 text-xs sm:text-sm text-[#6B503B] dark:text-[#CDBB9E]">
+            <span>
+              CSRF Lab Local · Mode: <strong>{getCsrfLabMode()?.toUpperCase()}</strong> · Session Cookie <code>CSRFLAB_SESSION</code>
+            </span>
+            <div className="flex flex-wrap items-center gap-4">
+              {user && (
+                <>
+                  <a
+                    className="font-bold underline text-[#A82A1D] dark:text-[#E3B463]"
+                    href="/__csrf-lab/order-evidence"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Xem bằng chứng DB ↗
+                  </a>
+                  <button
+                    type="button"
+                    className="font-bold text-[#6B503B] dark:text-[#CDBB9E] hover:underline cursor-pointer"
+                    onClick={async () => {
+                      try {
+                        const r = await labPost('/reset');
+                        if (!r.ok) throw new Error('Không reset được dữ liệu lab');
+                        await handleRefreshOrders();
+                        showToast('Đã khôi phục đơn hàng & voucher thử nghiệm của lab.', 'success');
+                      } catch {
+                        showToast('Không khôi phục được dữ liệu lab.', 'error');
+                      }
+                    }}
+                  >
+                    Reset dữ liệu lab
+                  </button>
+                </>
+              )}
+              {!user && (
+                <button
+                  type="button"
+                  className="font-bold text-[#A82A1D] dark:text-[#E3B463] cursor-pointer"
+                  onClick={() => setAuthOpen(true)}
+                >
+                  Đăng nhập tài khoản lab →
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         
         {/* ORDER CONFIRMATION FULL PAGE */}
         {showConfirmation ? (

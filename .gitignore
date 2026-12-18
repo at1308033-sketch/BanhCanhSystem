@@ -9,6 +9,7 @@ Thumbs.db
 
 # Backend (Maven / Java)
 backend/target/
+backend/.local/
 backend/uploads/
 backend/.idea/
 backend/*.iml

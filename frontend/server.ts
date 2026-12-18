@@ -1,9 +1,11 @@
 import express from "express";
 import path from "path";
+import { installCsrfLab } from "./csrf-lab-server";
 
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  const csrfLabMode = installCsrfLab(app);
 
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
@@ -11,7 +13,7 @@ async function startServer() {
 
   app.get("/runtime-config.js", (_req, res) => {
     const apiUrl = process.env.VITE_API_URL || process.env.API_URL || "";
-    const payload = JSON.stringify({ apiUrl }).replace(/</g, "\\u003c");
+    const payload = JSON.stringify({ apiUrl, csrfLabMode }).replace(/</g, "\\u003c");
     res.setHeader("Content-Type", "application/javascript; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
     res.send(`window.__APP_CONFIG__ = ${payload};\n`);
@@ -20,7 +22,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, ...(csrfLabMode ? { hmr: false } : {}) },
       appType: "spa",
     });
     app.use(vite.middlewares);

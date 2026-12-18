@@ -103,6 +103,20 @@
 		</dependency>
 	</dependencies>
 
+	<!-- Opt-in local H2 runtime driver for the isolated csrf-lab profile only. -->
+	<profiles>
+		<profile>
+			<id>csrf-lab</id>
+			<dependencies>
+				<dependency>
+					<groupId>com.h2database</groupId>
+					<artifactId>h2</artifactId>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+	</profiles>
+
 	<build>
 		<plugins>
 			<!-- Plugin kích hoạt chạy lệnh spring-boot:run hoặc đóng gói jar -->

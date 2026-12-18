@@ -1,5 +1,6 @@
 import { Product, Driver, Order, Category, Review, User, Invoice, DeliveryArea, DeliveryTrip, MembershipVoucher, UserMembership, InvoiceDetail, OrderStatusHistory, PaymentTransaction, Promotion, ProductOption, MembershipTier, DiningTable } from '../types';
 import { formatOrderCode } from '../utils/codes';
+import { csrfLabFetch, getCsrfLabMode } from './csrf-lab';
 
 export function getApiBaseUrl(): string {
   const runtimeUrl =
@@ -41,6 +42,17 @@ export function clearAuthToken(): void {
 export const SESSION_INVALID_EVENT = 'banhcanh:session-invalid';
 
 async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  if (getCsrfLabMode()) {
+    const response = await csrfLabFetch(input, init);
+    if (response.status === 401 && !input.includes('/auth/login')) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(SESSION_INVALID_EVENT));
+      }
+    }
+    return response;
+  }
+  // Authentication is explicit Bearer-only; never send ambient cookies, even same-origin.
+  init = { ...init, credentials: 'omit' };
   const token = getAuthToken();
   if (!token) return fetch(input, init);
   const headers = new Headers(init.headers || {});

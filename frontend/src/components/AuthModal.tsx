@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { X, ShieldAlert, CheckCircle2, UserCheck, Wifi, WifiOff, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { ApiService, setAuthToken } from '../services/api';
+import { getCsrfLabMode, labFixtureUsername } from '../services/csrf-lab';
 import { BowlSteamEmblem, CarvedCorner } from './CraftIcons';
 import { SPRING_MODAL } from './MotionPrimitives';
 
@@ -713,6 +714,15 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
                   >
                     Tài xế: <strong className="text-[#A82A1D] dark:text-[#E3B463]">driver1</strong> / driver123
                   </button>
+                  {getCsrfLabMode() && (
+                    <button
+                      type="button"
+                      onClick={() => fillQuickAccount(labFixtureUsername(), 'lab-only')}
+                      className="px-2 py-1 rounded bg-white dark:bg-[#24140D] border border-[#A82A1D] text-[10px] font-mono cursor-pointer"
+                    >
+                      CSRF Lab: <strong className="text-[#A82A1D] dark:text-[#E3B463]">{labFixtureUsername()}</strong> / lab-only
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
