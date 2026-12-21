@@ -98,7 +98,7 @@ Các đường dẫn được frontend proxy chuyển tiếp tới backend:
 
 Yêu cầu cài đặt gồm JDK 17 hoặc JDK 21 (tránh JDK 25 khi chạy `mvnw test` vì Mockito/ByteBuddy có thể lỗi), Node.js 22+ và Python 3 (hoặc dùng `npx serve` thay thế cho cổng `4000`).
 
-> Nếu trên máy có sẵn thư mục `start/` (thư mục này được đưa vào `.gitignore` để giữ gọn kho mã nguồn), bạn có thể click đúp `start/start_all.bat` để mở cả 5 kênh và `start/stop_all.bat` để dừng nhanh.
+> Trên Windows, có thể dùng ngay thư mục [start](start/) gồm `start/start_all.bat` để mở cả 5 kênh và `start/stop_all.bat` để dừng nhanh (các file `.bat` tự tìm đường dẫn project, JDK 17/21, build JAR và cài `node_modules` nếu thiếu).
 
 ### Build JAR backend (chạy một lần hoặc khi sửa code Java)
 
