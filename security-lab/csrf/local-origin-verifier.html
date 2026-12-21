@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>CSRF Local Lab (Kiểm chứng từ Origin thứ hai)</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f6f2ea;
+      color: #2b170e;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .banner {
+      background: #2b170e;
+      color: #faf3e6;
+      padding: 18px 22px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+    .banner h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+    .banner p {
+      margin: 0;
+      font-size: 14px;
+      color: #e3d3bc;
+    }
+    .origin-box {
+      background: #fff;
+      border: 1px solid #d4bc96;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    .origin-box code {
+      background: #f4ebdc;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #d4bc96;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .card p {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: #5c4332;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .badge-vuln { background: #fee2e2; color: #991b1b; }
+    .badge-sec { background: #dcfce7; color: #166534; }
+    .badge-json { background: #fef3c7; color: #92400e; }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border: 1px solid #d4bc96;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-top: 2px;
+    }
+    button {
+      width: 100%;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-vuln { background: #a82a1d; color: #fff; }
+    .btn-sec { background: #15803d; color: #fff; }
+    .btn-json { background: #b45309; color: #fff; }
+    .hint {
+      margin-top: 18px;
+      background: #fdf8ef;
+      border: 1px dashed #c4a47c;
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="banner">
+      <h1>CSRF Local Lab: Trang kiểm chứng từ Origin thứ hai</h1>
+      <p>Chỉ dùng cho demo học thuật cục bộ trên nhánh <code>csrf-lab</code> (<code>127.0.0.1</code> và CSDL H2 thử nghiệm). Nhấn nút để quan sát request thực tế trong DevTools.</p>
+    </div>
+
+    <div class="origin-box">
+      <div>Origin hiện tại của trang này là <code id="current-origin">(đang tải...)</code>.</div>
+      <div style="margin-top: 6px;">
+        JavaScript trên trang này không đọc được cookie <code>CSRFLAB_SESSION</code> (<code>HttpOnly</code>), không đọc được <code>localStorage</code> của cổng <code>:3000</code> hoặc <code>:3001</code> và không có CSRF token. Tuy nhiên khi bấm Submit thẻ HTML <code>&lt;form method="POST"&gt;</code>, trình duyệt vẫn tự gắn cookie vì dùng chung site <code>127.0.0.1</code>.
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div>
+          <span class="badge badge-vuln">Test 1 · Mode VULNERABLE</span>
+          <h2>POST Form tới <code>:3000/__csrf-lab/orders</code></h2>
+          <p>Mô phỏng trang ngoài gửi form <code>application/x-www-form-urlencoded</code> không kèm <code>X-CSRF-TOKEN</code> tới backend đã tắt CSRF.</p>
+        </div>
+        <form method="POST" action="http://127.0.0.1:3000/__csrf-lab/orders">
+          <label>Tên người nhận <input name="customerName" value="Khach Mo Phong CSRF" required /></label>
+          <label>Số điện thoại <input name="phone" value="0988888888" required /></label>
+          <label>Địa chỉ giao hàng <input name="address" value="99 Duong Thu Nghiem CSRF" required /></label>
+          <div class="field-grid">
+            <label>productId <input name="productId" value="1" /></label>
+            <label>quantity <input name="quantity" value="2" /></label>
+            <label>voucherId <input name="membershipVoucherId" value="1" /></label>
+            <label>paymentMethod <input name="paymentMethod" value="cod" /></label>
+          </div>
+          <input type="hidden" name="notes" value="Demo CSRF form POST (no X-CSRF-TOKEN)" />
+          <button class="btn-vuln" type="submit">1. Gửi Form POST tới VULNERABLE (:3000)</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="badge badge-sec">Test 2 · Mode SECURED</span>
+          <h2>POST Form tới <code>:3001/__csrf-lab/orders</code></h2>
+          <p>Cùng payload và cookie phiên trên <code>127.0.0.1</code>, nhưng backend bật <code>HttpSessionCsrfTokenRepository</code> bắt buộc <code>X-CSRF-TOKEN</code>.</p>
+        </div>
+        <form method="POST" action="http://127.0.0.1:3001/__csrf-lab/orders">
+          <label>Tên người nhận <input name="customerName" value="Khach Mo Phong CSRF" required /></label>
+          <label>Số điện thoại <input name="phone" value="0988888888" required /></label>
+          <label>Địa chỉ giao hàng <input name="address" value="99 Duong Thu Nghiem CSRF" required /></label>
+          <div class="field-grid">
+            <label>productId <input name="productId" value="1" /></label>
+            <label>quantity <input name="quantity" value="2" /></label>
+            <label>voucherId <input name="membershipVoucherId" value="1" /></label>
+            <label>paymentMethod <input name="paymentMethod" value="cod" /></label>
+          </div>
+          <input type="hidden" name="notes" value="Demo CSRF form POST (blocked expected)" />
+          <button class="btn-sec" type="submit">2. Gửi Form POST tới SECURED (:3001)</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="badge badge-json">Test 3 · So sánh Content-Type</span>
+          <h2>POST Form tới <code>:3000/__csrf-lab/json-orders</code></h2>
+          <p>Đối chứng: endpoint <code>POST /api/orders</code> dùng <code>@RequestBody</code> chỉ nhận JSON nên từ chối <code>application/x-www-form-urlencoded</code> ngay cả ở mode vulnerable.</p>
+        </div>
+        <form method="POST" action="http://127.0.0.1:3000/__csrf-lab/json-orders">
+          <input type="hidden" name="customerName" value="Content-Type Check" />
+          <input type="hidden" name="phone" value="0988888888" />
+          <input type="hidden" name="address" value="99 Duong Thu Nghiem CSRF" />
+          <button class="btn-json" type="submit">3. Thử gửi Form tới JSON API (:3000)</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="hint">
+      <div>Mẹo khi demo: mở F12 sang tab Network và tích chọn Preserve log trước khi bấm nút 1, 2 hoặc 3 để không bị mất dòng log khi trang điều hướng. Sau khi xem JSON trả về, bấm Back để quay lại bảng này và kiểm tra bên tab Xem bằng chứng DB.</div>
+      <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #d4bc96;">
+        Kiểm chứng thêm SameSite=Lax trên tình huống Cross-Site thật: mở trang này bằng hostname <code>localhost</code> (<a href="http://localhost:4000/local-origin-verifier.html">http://localhost:4000/local-origin-verifier.html</a>) khi đang đăng nhập ở <code>127.0.0.1:3000</code> rồi bấm nút 1. Trình duyệt xem <code>localhost</code> và <code>127.0.0.1</code> là hai site khác nhau nên tự bỏ cookie <code>CSRFLAB_SESSION</code> và server trả về <code>401 Authentication required</code>.
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('current-origin').textContent = window.location.origin;
+  </script>
+</body>
+</html>

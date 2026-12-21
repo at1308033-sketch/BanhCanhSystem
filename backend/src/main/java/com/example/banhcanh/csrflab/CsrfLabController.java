@@ -21,7 +21,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -139,7 +138,7 @@ public class CsrfLabController {
             ));
         }
 
-        HttpSession session = request.getSession(true);
+        request.getSession(true);
         request.changeSessionId();
 
         AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getUsername(), user.getRole());
@@ -264,9 +263,7 @@ public class CsrfLabController {
     }
 
     @PostMapping("/reset")
-    public Map<String, Object> reset(
-            @AuthenticationPrincipal AuthenticatedUser principal,
-            Authentication auth) {
+    public Map<String, Object> reset(@AuthenticationPrincipal AuthenticatedUser principal) {
         User user = requireFixtureUser(principal);
         seeder.resetLabOrdersAndVoucher();
         return Map.of(

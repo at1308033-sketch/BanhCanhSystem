@@ -77,5 +77,17 @@ class CsrfLabCookieHeaderTest {
         );
         assertEquals(HttpStatus.OK, loginRes.getStatusCode());
         assertEquals(CsrfLabFixtureSeeder.USERNAME, loginRes.getBody().get("username"));
+
+        // Login must rotate session ID (Session Fixation defense) and preserve HttpOnly + SameSite=Strict
+        List<String> postLoginCookies = loginRes.getHeaders().get(HttpHeaders.SET_COOKIE);
+        assertNotNull(postLoginCookies, "Expected rotated Set-Cookie header on authentication");
+        String rotatedSessionCookie = postLoginCookies.stream()
+                .filter(c -> c.startsWith(CsrfLabSecurity.SESSION_COOKIE_NAME + "="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing rotated CSRFLAB_SESSION cookie in " + postLoginCookies));
+        assertNotEquals(sessionCookie.split(";", 2)[0], rotatedSessionCookie.split(";", 2)[0],
+                "Session ID must rotate after login to prevent session fixation");
+        assertTrue(rotatedSessionCookie.contains("HttpOnly"));
+        assertTrue(rotatedSessionCookie.contains("SameSite=Strict"));
     }
 }
